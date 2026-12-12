@@ -1,7 +1,6 @@
 package app.hamstr.engine
 
 import com.yausername.youtubedl_android.YoutubeDLException
-import java.net.URI
 
 /** Retry guest playback refusals with other public clients, without account credentials. */
 internal object YoutubeAccess {
@@ -22,13 +21,7 @@ internal object YoutubeAccess {
         RegexOption.IGNORE_CASE,
     )
 
-    fun isYoutube(url: String): Boolean {
-        val uri = runCatching { URI(url) }.getOrNull() ?: return false
-        if (uri.scheme?.lowercase() !in listOf("http", "https")) return false
-        val host = uri.host?.lowercase() ?: return false
-        return host == "youtu.be" || host == "youtube.com" || host.endsWith(".youtube.com") ||
-            host == "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com")
-    }
+    fun isYoutube(url: String) = YoutubeSession.isYoutube(url)
 
     /** Default extraction stays first. Never retry completed files or unrelated failures. */
     suspend fun <T> run(

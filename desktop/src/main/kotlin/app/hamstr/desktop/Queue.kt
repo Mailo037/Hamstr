@@ -24,6 +24,7 @@ import app.hamstr.engine.MediaLinks
 import app.hamstr.engine.GlyphLinks
 import app.hamstr.engine.MediaJson
 import app.hamstr.engine.Versions
+import app.hamstr.engine.YoutubeSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -106,17 +107,23 @@ object Queue : DownloadControl {
         }
     }
 
+    val youtubeSession by lazy { YoutubeSession(Paths.data) { Prefs.settings.value.youtubeGuest } }
+
+    private suspend fun extract(url: String, cmd: List<String>) = youtubeSession.useFor(url) { jar ->
+        output(cmd.take(1) + YoutubeSession.options(url, jar) + cmd.drop(1))
+    }
+
     override suspend fun feed(url: String): MediaInfo {
         val cmd = buildList {
             addAll(listOf(Tools.ytDlp.path, "--dump-single-json", "--flat-playlist", "--yes-playlist", "--socket-timeout", "15", "--cache-dir", Paths.cache.path))
             Subscriptions.listed(url)?.let { addAll(listOf("--playlist-end", it.toString())) }
             addAll(listOf("--", url))
         }
-        return MediaJson.info(url, JSONObject(output(cmd)))
+        return MediaJson.info(url, JSONObject(extract(url, cmd)))
     }
 
     override suspend fun channelOf(t: DownloadTask): String? = t.channelUrl ?: runCatching {
-        output(listOf(Tools.ytDlp.path, "--skip-download", "--no-playlist", "--socket-timeout", "15", "--cache-dir", Paths.cache.path,
+        extract(t.url, listOf(Tools.ytDlp.path, "--skip-download", "--no-playlist", "--socket-timeout", "15", "--cache-dir", Paths.cache.path,
             "--print", "%(channel_url,uploader_url)s", "--", t.url)).lines().firstOrNull { it.startsWith("http") }
     }.getOrNull()
 
@@ -285,12 +292,15 @@ object Queue : DownloadControl {
                     null // A misleading file extension can still need yt-dlp.
                 }
             } else null
-            val json = early ?: try { output(listOf(
+            val youtube = YoutubeSession.isYoutube(task.url)
+            val signedIn = youtube && youtubeSession.active
+            val json = early ?: try { extract(task.url, listOf(
                 Tools.ytDlp.path, "--dump-single-json", "--flat-playlist", "--socket-timeout", "15",
                 "--cache-dir", Paths.cache.path, if (Prefs.settings.value.playlists) "--yes-playlist" else "--no-playlist", "--", task.url,
             )) } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                if (!useCheek || nativeAttempted) throw e
+                if (!useCheek || nativeAttempted || signedIn ||
+                    (youtube && Failures.isLogin(e.message))) throw e
                 // Cheek resolves pages (including Glyph) that yt-dlp does not understand.
                 resolveNative()
             }
@@ -304,15 +314,16 @@ object Queue : DownloadControl {
                 )
             }
             val single = v.optString("_type", "video") == "video"
-            val infoFile = File(work, "info.json").apply { writeText(json) }
+            val infoFile = File(work, "info.json")
+            if (!signedIn) infoFile.writeText(json)
             Paths.downloads.mkdirs()
             var run: Run? = null
-            if ((single || native || cheekHandles(task, playlist = true)) && Prefs.settings.value.engine == DownloadEngine.Cheek && Tools.hasCheek && cheekHandles(task)) {
+            if (!signedIn && (single || native || (!youtube && cheekHandles(task, playlist = true))) && Prefs.settings.value.engine == DownloadEngine.Cheek && Tools.hasCheek && cheekHandles(task)) {
                 run = cheek(task, infoFile, work, paths)
                 // Formats Cheek can't fetch (DASH fragments, DRM) go to yt-dlp after all.
                 if (!native && run.code != 0 && CHEEK_UNSUPPORTED.containsMatchIn(run.err) && paths.lines().isEmpty()) run = null.also { paths.delete() }
             }
-            if (run == null) run = ytDlp(task, if (single) infoFile else null, work, paths)
+            if (run == null) run = ytDlp(task, if (single && !signedIn) infoFile else null, work, paths)
             if (DownloadStore.get(task.id)?.status != Status.Running) return
             // A playlist whose songs mostly came keeps those; a single file that failed is a failure.
             if (run.code != 0 && (single || paths.lines().isEmpty())) error(run.err.lines().lastOrNull { it.contains("ERROR") }?.substringAfter("ERROR: ")
@@ -389,11 +400,12 @@ object Queue : DownloadControl {
         DownloadStore.tick(id) { if (it.stage != null) it.copy(stageProgress = fraction.coerceIn(0f, 1f)) else it }
     }
 
-    private suspend fun ytDlp(task: DownloadTask, infoFile: File?, work: File, paths: File): Run {
+    private suspend fun ytDlp(task: DownloadTask, infoFile: File?, work: File, paths: File): Run = youtubeSession.useFor(task.url) { jar ->
         val c = task.choice
         val s = Prefs.settings.value
         val cmd = buildList {
             add(Tools.ytDlp.path)
+            addAll(YoutubeSession.options(task.url, jar))
             if (infoFile != null) addAll(listOf("--load-info-json", infoFile.path))
             addAll(listOf("-P", Paths.downloads.path, "-P", "temp:${work.path}", "-o", Formats.outputTemplate(task)))
             // One JSON line per finished file; a playlist leaves one per entry.
@@ -417,7 +429,7 @@ object Queue : DownloadControl {
             }
             if (infoFile == null) addAll(listOf("--", task.url))
         }
-        return exec(task.id, cmd) { line ->
+        exec(task.id, cmd) { line ->
             when {
                 line.startsWith(PROGRESS) -> {
                     val f = line.removePrefix(PROGRESS).split(' ').map { it.toDoubleOrNull() }

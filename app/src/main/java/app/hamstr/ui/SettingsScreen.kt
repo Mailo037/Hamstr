@@ -736,6 +736,11 @@ internal fun languageName(code: String): String =
 
 @Composable
 private fun EnginePage() {
+    var pending by remember { mutableStateOf<kotlinx.coroutines.CompletableDeferred<Uri?>?>(null) }
+    val cookies = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        pending?.complete(it)
+        pending = null
+    }
     val c = Hamstr.colors
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -749,7 +754,19 @@ private fun EnginePage() {
     val cheekCheck by CheekUpdates.check.collectAsState()
     val cheekUpdating by CheekUpdates.updating.collectAsState()
     var cheekMsg by remember { mutableStateOf<String?>(null) }
-    Group { EngineChoice() }
+    Group {
+        EngineChoice()
+        YoutubeSettings(Engine.youtubeSession) {
+            val result = kotlinx.coroutines.CompletableDeferred<Uri?>()
+            pending = result
+            cookies.launch(arrayOf("*/*"))
+            result.await()?.let { uri ->
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    checkNotNull(context.contentResolver.openInputStream(uri))
+                }
+            }
+        }
+    }
     if (s.engine == DownloadEngine.Cheek) {
         Spacer(Modifier.height(12.dp))
         SettingLabel("Cheek", Modifier.padding(horizontal = 6.dp))
@@ -950,6 +967,7 @@ private val SETTINGS_INDEX = listOf(
     SettingEntry(R.string.set_engine, Page.Engine, "cheek rust engine yt-dlp speed fast parallel connections"),
     SettingEntry(R.string.set_version, Page.Engine, "yt-dlp engine version"),
     SettingEntry(R.string.set_cheek_version, Page.Engine, "cheek engine installed bundled check version"),
+    SettingEntry(R.string.youtube_guest, Page.Engine, "youtube cookies login sign in guest gast"),
     SettingEntry(R.string.set_ytdlp_auto, Page.Engine, "yt-dlp update auto"),
     SettingEntry(R.string.set_cheek_auto, Page.Engine, "cheek update auto release github"),
     SettingEntry(R.string.set_tour, Page.About, "tour onboarding intro help guide how start hilfe einführung anleitung"),

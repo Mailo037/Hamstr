@@ -22,7 +22,8 @@ object Failures {
         rule("DRM|protected by|encrypted", Res.string.err_drm, Res.string.err_drm_hint, Fix.None),
         rule("Private video|video is private|private account|account is private|members[- ]only|join this channel", Res.string.err_private, Res.string.err_private_hint, Fix.None),
         rule("confirm your age|age[- ]restricted|inappropriate for some users", Res.string.err_age, Res.string.err_age_hint, Fix.None),
-        rule("not a bot|login required|log ?in to|sign in|requires authentication|use --cookies|rate-limit reached|empty media response", Res.string.err_login, Res.string.err_login_hint, Fix.Retry),
+        rule("not a bot|\\[youtube[^]]*].*(sign in|login required|use --cookies)", Res.string.err_login, Res.string.youtube_login_hint, Fix.Retry),
+        rule("login required|log ?in to|sign in|requires authentication|use --cookies|rate-limit reached|empty media response", Res.string.err_login, Res.string.err_login_hint, Fix.Retry),
         rule("not available in your country|geo.?restrict|not available from your location|in your country", Res.string.err_geo, Res.string.err_geo_hint, Fix.None),
         rule("live event will begin|premieres in|is_upcoming|live stream|is live|currently live", Res.string.err_live, Res.string.err_live_hint, Fix.Retry),
         rule("Video unavailable|has been removed|no longer available|HTTP Error 404|HTTP Error 410|404 Not Found|410 Gone|does not exist|been deleted|been terminated", Res.string.err_gone, Res.string.err_gone_hint, Fix.None),
@@ -37,6 +38,8 @@ object Failures {
         ),
         rule("ffmpeg|Postprocessing|Conversion failed|CANNOT LINK|Merging formats", Res.string.err_ffmpeg, Res.string.err_ffmpeg_hint, Fix.Retry),
     )
+
+    fun isLogin(raw: String?) = explain(raw).title == Res.string.err_login
 
     fun explain(raw: String?): Explained {
         val text = raw.orEmpty()

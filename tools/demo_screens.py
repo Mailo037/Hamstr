@@ -152,6 +152,10 @@ def main():
         d.tap("Close player")
         d.tap("Settings")
         d.shot(out / "settings.png", settle=2.5)
+        d.tap("Engine")
+        d.find("YouTube guest mode")
+        d.shot(out / "engine.png")
+        d.sh("input", "keyevent", "BACK")
         d.tap("Devices")
         d.shot(out / "devices.png", settle=2)
         d.sh("input", "keyevent", "BACK")
@@ -184,7 +188,8 @@ def main():
     tools = ROOT / "tools"
     # The README pictures show the desktop app too; on Windows its screenshots come from the same demo.
     if sys.platform == "win32":
-        subprocess.run([sys.executable, str(tools / "desktop_screens.py"), "--out", str(out)] + (["--serial", a.serial] if a.serial else []), check=True)
+        subprocess.run([sys.executable, str(tools / "desktop_screens.py"), "--out", str(out),
+                        "--pages", "stash,devices,appearance"] + (["--serial", a.serial] if a.serial else []), check=True)
     for script in ("render_product.py", "render_release.py"):
         subprocess.run([sys.executable, str(tools / script), str(out)], check=True, cwd=tools)
 

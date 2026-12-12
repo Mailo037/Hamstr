@@ -25,6 +25,15 @@
     <string name="err_age">Réservé aux adultes</string>
     <string name="err_age_hint">Le site ne le montre qu’aux adultes connectés.</string>
     <string name="err_login">Le site demande une connexion</string>
+    <string name="youtube_import">Importer les cookies YouTube</string>
+    <string name="youtube_replace">Remplacer les cookies YouTube</string>
+    <string name="youtube_remove">Supprimer les cookies YouTube</string>
+    <string name="youtube_hint">Choisissez votre fichier cookies.txt au format Netscape. Hamstr conserve les cookies YouTube sur cet appareil. Gardez le fichier privé.</string>
+    <string name="youtube_invalid">Impossible de modifier la session. Choisissez un fichier de connexion YouTube valide au format Netscape.</string>
+    <string name="youtube_guest">Mode invité YouTube</string>
+    <string name="youtube_guest_hint">Aucun cookie enregistré ou du navigateur. Désactivez ce mode pour choisir un fichier cookies.txt.</string>
+    <string name="youtube_guest_saved">En mode invité, Hamstr ignore la session enregistrée. Désactivez ce mode pour la réutiliser.</string>
+    <string name="youtube_login_hint">YouTube demande une vérification. Réessayez plus tard ou choisissez une session dans Paramètres › Moteur.</string>
     <string name="err_login_hint">Il refuse les téléchargements sans compte pour le moment. Attendre un peu et réessayer marche souvent.</string>
     <string name="err_geo">Non disponible dans ton pays</string>
     <string name="err_geo_hint">Le site le bloque là où tu te trouves.</string>

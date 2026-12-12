@@ -25,7 +25,16 @@
     <string name="err_age">Age-restricted</string>
     <string name="err_age_hint">The site only shows it to signed-in adults.</string>
     <string name="err_login">The site wants a sign-in</string>
+    <string name="youtube_import">Import YouTube cookies</string>
+    <string name="youtube_replace">Replace YouTube cookies</string>
+    <string name="youtube_remove">Remove YouTube cookies</string>
+    <string name="youtube_hint">Choose your own Netscape cookies.txt. Hamstr stores YouTube cookies locally for previews and downloads. Keep the file private.</string>
+    <string name="youtube_invalid">Could not update the session. Choose a valid YouTube sign-in file in Netscape format.</string>
     <string name="err_login_hint">It’s turning away downloads without an account right now. Waiting a while and trying again often works.</string>
+    <string name="youtube_guest">YouTube guest mode</string>
+    <string name="youtube_guest_hint">No saved or browser cookies. Turn off to choose a cookies.txt file.</string>
+    <string name="youtube_guest_saved">When on, Hamstr ignores your saved YouTube session. Turn off to use it again.</string>
+    <string name="youtube_login_hint">YouTube is asking for verification. Try again later or choose a session in Settings › Engine.</string>
     <string name="err_geo">Not available in your country</string>
     <string name="err_geo_hint">The site blocks it where you are.</string>
     <string name="err_live">Not ready yet</string>

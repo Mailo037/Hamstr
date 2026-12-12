@@ -25,6 +25,15 @@
     <string name="err_age">Yaş sınırlı</string>
     <string name="err_age_hint">Site bunu yalnızca oturum açmış yetişkinlere gösterir.</string>
     <string name="err_login">Site oturum açmanı istiyor</string>
+    <string name="youtube_import">YouTube çerezlerini içe aktar</string>
+    <string name="youtube_replace">YouTube çerezlerini değiştir</string>
+    <string name="youtube_remove">YouTube çerezlerini kaldır</string>
+    <string name="youtube_hint">Netscape biçimindeki kendi cookies.txt dosyanı seç. Hamstr, YouTube çerezlerini bu cihazda saklar. Dosyayı paylaşma.</string>
+    <string name="youtube_invalid">Oturum güncellenemedi. Netscape biçiminde geçerli bir YouTube oturum dosyası seç.</string>
+    <string name="youtube_guest">YouTube misafir modu</string>
+    <string name="youtube_guest_hint">Kayıtlı çerezler ve tarayıcı çerezleri kullanılmaz. cookies.txt seçmek için kapat.</string>
+    <string name="youtube_guest_saved">Misafir modunda Hamstr kayıtlı oturumunu kullanmaz. Tekrar kullanmak için bu modu kapat.</string>
+    <string name="youtube_login_hint">YouTube doğrulama istiyor. Daha sonra tekrar dene veya Ayarlar › Motor bölümünden bir oturum seç.</string>
     <string name="err_login_hint">Şu an hesapsız indirmeleri kabul etmiyor. Bir süre bekleyip tekrar denemek çoğu zaman işe yarar.</string>
     <string name="err_geo">Ülkende kullanılamıyor</string>
     <string name="err_geo_hint">Site, bulunduğun yerde bunu engelliyor.</string>

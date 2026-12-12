@@ -12,11 +12,11 @@ from PIL import Image, ImageDraw
 
 from render_product import ACCENT, CANVAS, INK, MUTED, OUT, drop, font, glow, phone, raster, window
 
-VERSION = "0.10.15"
+VERSION = "0.11.0"
 FEATURES = [
-    ("A QUICKER START", "Your download list loads four times faster"),
-    ("LIGHTER SAVES", "Less work every time a download moves on"),
-    ("NOTHING IN THE WAY", "Shortcuts update in the background"),
+    ("YOUTUBE GUEST MODE", "Start without a saved sign-in"),
+    ("OPTIONAL SIGN-IN", "Use your own YouTube cookies"),
+    ("BACK TO GUEST MODE", "Pause a session or remove it anytime"),
 ]
 # A desktop_*.png is drawn as a window; after it, phone shots stand in front of its corner, and a
 # second window (a desktop_*.png or setup_*.png capture) sits at its lower left.
@@ -26,7 +26,7 @@ FEATURES = [
 # 0.10.13: emulator screenshots of the song player with the drawer closed, half and all the way up.
 # 0.10.14: emulator screenshots from tools/demo_screens.py: the calmer stash, the shorter share sheet, a song.
 # 0.10.15: emulator screenshots from tools/demo_screens.py: the stash and the library, which load faster, and a song.
-SHOTS = [("stash.png", "Stash"), ("library.png", "Library"), ("music.png", "Song")]
+SHOTS = [("engine.png", "Guest mode"), ("share.png", "Add a link"), ("player.png", "Play")]
 
 
 def sharing_panel(shots):

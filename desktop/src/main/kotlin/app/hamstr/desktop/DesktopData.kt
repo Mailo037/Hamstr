@@ -60,12 +60,16 @@ object DesktopData {
             .getOrElse { BackupResult.Failed(it.message ?: it.javaClass.simpleName, reading = true) }
     }
 
+    suspend fun pickCookies() = withContext(Dispatchers.IO) {
+        ask(FileDialog.LOAD, null, ".txt")?.inputStream()
+    }
+
     /** The system's dialog for one file; it blocks, so only off the window's thread. */
-    private fun ask(mode: Int, name: String?): File? {
+    private fun ask(mode: Int, name: String?, extension: String = ".json"): File? {
         val d = FileDialog(null as Frame?, "Hamstr", mode).apply {
             directory = File(System.getProperty("user.home")).path
             if (name != null) file = name
-            if (mode == FileDialog.LOAD) setFilenameFilter { _, n -> n.endsWith(".json", ignoreCase = true) }
+            if (mode == FileDialog.LOAD) setFilenameFilter { _, n -> n.endsWith(extension, ignoreCase = true) }
             isVisible = true
         }
         return d.file?.let { File(d.directory, it) }

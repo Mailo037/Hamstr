@@ -25,6 +25,15 @@
     <string name="err_age">年齢制限あり</string>
     <string name="err_age_hint">サイトはログイン済みの成人にのみ表示しています。</string>
     <string name="err_login">サイトがログインを求めています</string>
+    <string name="youtube_import">YouTube の Cookie を読み込む</string>
+    <string name="youtube_replace">YouTube の Cookie を置き換える</string>
+    <string name="youtube_remove">YouTube の Cookie を削除</string>
+    <string name="youtube_hint">自分の Netscape 形式の cookies.txt を選択してください。Hamstr は YouTube の Cookie を端末に保存します。ファイルは共有しないでください。</string>
+    <string name="youtube_invalid">セッションを変更できませんでした。Netscape 形式の有効な YouTube ログインファイルを選択してください。</string>
+    <string name="youtube_guest">YouTube ゲストモード</string>
+    <string name="youtube_guest_hint">保存済みの Cookie やブラウザの Cookie は使いません。オフにすると cookies.txt を選択できます。</string>
+    <string name="youtube_guest_saved">オンの間は保存済みのセッションを使いません。再び使うにはオフにしてください。</string>
+    <string name="youtube_login_hint">YouTube が確認を求めています。後でもう一度試すか、設定 › エンジンでセッションを選択してください。</string>
     <string name="err_login_hint">現在、アカウントなしのダウンロードを拒否しています。しばらく待ってから再試行すると成功することが多いです。</string>
     <string name="err_geo">お住まいの国では利用できません</string>
     <string name="err_geo_hint">サイトがあなたの地域でのアクセスをブロックしています。</string>

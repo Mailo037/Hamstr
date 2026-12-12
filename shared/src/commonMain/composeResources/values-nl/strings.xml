@@ -25,6 +25,15 @@
     <string name="err_age">Leeftijdsbeperkt</string>
     <string name="err_age_hint">De site toont hem alleen aan ingelogde volwassenen.</string>
     <string name="err_login">De site vraagt om inloggen</string>
+    <string name="youtube_import">YouTube-cookies importeren</string>
+    <string name="youtube_replace">YouTube-cookies vervangen</string>
+    <string name="youtube_remove">YouTube-cookies verwijderen</string>
+    <string name="youtube_hint">Kies je eigen cookies.txt in Netscape-formaat. Hamstr bewaart YouTube-cookies lokaal. Deel het bestand met niemand.</string>
+    <string name="youtube_invalid">De sessie kon niet worden bijgewerkt. Kies een geldig YouTube-aanmeldbestand in Netscape-formaat.</string>
+    <string name="youtube_guest">Gastmodus voor YouTube</string>
+    <string name="youtube_guest_hint">Zonder opgeslagen cookies of browsercookies. Schakel dit uit om een cookies.txt te kiezen.</string>
+    <string name="youtube_guest_saved">In de gastmodus negeert Hamstr je opgeslagen sessie. Schakel deze modus uit om de sessie weer te gebruiken.</string>
+    <string name="youtube_login_hint">YouTube vraagt om verificatie. Probeer het later opnieuw of kies een sessie via Instellingen › Engine.</string>
     <string name="err_login_hint">De site weigert downloads zonder account. Even wachten en opnieuw proberen werkt vaak.</string>
     <string name="err_geo">Niet beschikbaar in jouw land</string>
     <string name="err_geo_hint">De site blokkeert hem daar waar jij bent.</string>

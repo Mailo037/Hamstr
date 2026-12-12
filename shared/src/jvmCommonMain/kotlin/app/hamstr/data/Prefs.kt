@@ -34,6 +34,7 @@ data class Settings(
     val playlists: Boolean = false,
     // Bring Hamstr up with the file playing once the last download is in.
     val openWhenDone: Boolean = false,
+    val youtubeGuest: Boolean = true,
     val autoUpdate: Boolean = true,
     val lastUpdateCheck: Long = 0,
     val engine: DownloadEngine = DownloadEngine.Cheek,
@@ -150,6 +151,7 @@ object Prefs {
         quickStash = sp.getBoolean("quickStash", false),
         playlists = sp.getBoolean("playlists", false),
         openWhenDone = sp.getBoolean("openWhenDone", false),
+        youtubeGuest = sp.getBoolean("youtubeGuest", true),
         autoUpdate = sp.getBoolean("autoUpdate", true),
         lastUpdateCheck = sp.getLong("lastUpdateCheck", 0),
         engine = runCatching { DownloadEngine.valueOf(sp.getString("engine", null)!!) }.getOrDefault(DownloadEngine.Cheek),
@@ -274,6 +276,7 @@ object Prefs {
         .putBoolean("quickStash", s.quickStash)
         .putBoolean("playlists", s.playlists)
         .putBoolean("openWhenDone", s.openWhenDone)
+        .putBoolean("youtubeGuest", s.youtubeGuest)
         .putBoolean("autoUpdate", s.autoUpdate)
         .putLong("lastUpdateCheck", s.lastUpdateCheck)
         .putString("engine", s.engine.name)

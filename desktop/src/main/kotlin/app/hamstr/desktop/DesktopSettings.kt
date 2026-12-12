@@ -1,6 +1,7 @@
 package app.hamstr.desktop
 
 import app.hamstr.ui.ClipboardRow
+import app.hamstr.ui.YoutubeSettings
 import app.hamstr.ui.ScheduleRows
 import app.hamstr.ui.FollowingSettings
 import androidx.compose.animation.AnimatedContent
@@ -209,6 +210,7 @@ private fun EnginePage(engine: EngineState) {
         })
         Divider()
         FxRow(stringResource(Res.string.set_ytdlp_auto), stringResource(Res.string.set_ytdlp_auto_hint), s.autoUpdate) { v -> Prefs.edit { it.copy(autoUpdate = v) } }
+        YoutubeSettings(Queue.youtubeSession, DesktopData::pickCookies)
         CheckThenUpdate(ytDlpCheck, updating, engine is EngineState.Ready, onCheck = ToolUpdates::checkYtDlpSoon, onUpdate = Queue::updateYtDlp)
     }
     failed?.let {

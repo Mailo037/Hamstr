@@ -25,6 +25,15 @@
     <string name="err_age">Ograniczone wiekowo</string>
     <string name="err_age_hint">Serwis pokazuje to tylko zalogowanym dorosłym.</string>
     <string name="err_login">Serwis wymaga logowania</string>
+    <string name="youtube_import">Importuj pliki cookie YouTube</string>
+    <string name="youtube_replace">Zastąp pliki cookie YouTube</string>
+    <string name="youtube_remove">Usuń pliki cookie YouTube</string>
+    <string name="youtube_hint">Wybierz własny plik cookies.txt w formacie Netscape. Hamstr zapisuje pliki cookie YouTube lokalnie. Nie udostępniaj pliku.</string>
+    <string name="youtube_invalid">Nie udało się zmienić sesji. Wybierz prawidłowy plik logowania YouTube w formacie Netscape.</string>
+    <string name="youtube_guest">Tryb gościa w YouTube</string>
+    <string name="youtube_guest_hint">Bez zapisanych plików cookie i tych z przeglądarki. Wyłącz, aby wybrać plik cookies.txt.</string>
+    <string name="youtube_guest_saved">W trybie gościa Hamstr pomija zapisaną sesję. Wyłącz go, aby ponownie jej użyć.</string>
+    <string name="youtube_login_hint">YouTube wymaga weryfikacji. Spróbuj później lub wybierz sesję w Ustawienia › Silnik.</string>
     <string name="err_login_hint">Obecnie odrzuca pobieranie bez konta. Chwila czekania i ponowna próba często pomagają.</string>
     <string name="err_geo">Niedostępne w Twoim kraju</string>
     <string name="err_geo_hint">Serwis blokuje to w Twojej lokalizacji.</string>

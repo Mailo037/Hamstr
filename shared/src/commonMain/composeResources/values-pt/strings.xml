@@ -25,6 +25,15 @@
     <string name="err_age">Restrito por idade</string>
     <string name="err_age_hint">O site só mostra para adultos conectados.</string>
     <string name="err_login">O site pede login</string>
+    <string name="youtube_import">Importar cookies do YouTube</string>
+    <string name="youtube_replace">Substituir cookies do YouTube</string>
+    <string name="youtube_remove">Remover cookies do YouTube</string>
+    <string name="youtube_hint">Escolha seu arquivo cookies.txt no formato Netscape. O Hamstr salva os cookies do YouTube neste dispositivo. Não compartilhe o arquivo.</string>
+    <string name="youtube_invalid">Não foi possível atualizar a sessão. Escolha um arquivo de login do YouTube válido no formato Netscape.</string>
+    <string name="youtube_guest">Modo visitante do YouTube</string>
+    <string name="youtube_guest_hint">Sem cookies salvos ou do navegador. Desative para escolher um arquivo cookies.txt.</string>
+    <string name="youtube_guest_saved">Neste modo, o Hamstr ignora a sessão salva. Desative para usá-la novamente.</string>
+    <string name="youtube_login_hint">O YouTube exige verificação. Tente mais tarde ou escolha uma sessão em Configurações › Motor.</string>
     <string name="err_login_hint">No momento ele está recusando downloads sem conta. Esperar um pouco e tentar de novo costuma funcionar.</string>
     <string name="err_geo">Não disponível no seu país</string>
     <string name="err_geo_hint">O site bloqueia o acesso onde você está.</string>

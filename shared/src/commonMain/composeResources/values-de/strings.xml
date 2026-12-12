@@ -25,7 +25,16 @@
     <string name="err_age">Altersbeschränkt</string>
     <string name="err_age_hint">Die Seite zeigt ihn nur angemeldeten Erwachsenen.</string>
     <string name="err_login">Die Seite verlangt eine Anmeldung</string>
+    <string name="youtube_import">YouTube-Cookies importieren</string>
+    <string name="youtube_replace">YouTube-Cookies ersetzen</string>
+    <string name="youtube_remove">YouTube-Cookies entfernen</string>
+    <string name="youtube_hint">Wähle deine eigene cookies.txt im Netscape-Format. Hamstr speichert YouTube-Cookies lokal für Vorschauen und Downloads. Halte die Datei geheim.</string>
+    <string name="youtube_invalid">Sitzung konnte nicht geändert werden. Wähle eine gültige YouTube-Anmeldedatei im Netscape-Format.</string>
     <string name="err_login_hint">Sie weist Downloads ohne Konto gerade ab. Ein paar Minuten warten und dann noch einmal versuchen hilft oft.</string>
+    <string name="youtube_guest">YouTube-Gastmodus</string>
+    <string name="youtube_guest_hint">Ohne gespeicherte Cookies oder Browserdaten. Ausschalten, um eine cookies.txt auszuwählen.</string>
+    <string name="youtube_guest_saved">Im Gastmodus bleibt deine gespeicherte YouTube-Sitzung ungenutzt. Schalte ihn aus, um sie wieder zu verwenden.</string>
+    <string name="youtube_login_hint">YouTube verlangt eine Bestätigung. Versuche es später erneut oder wähle unter Einstellungen › Engine eine Sitzung aus.</string>
     <string name="err_geo">In deinem Land nicht verfügbar</string>
     <string name="err_geo_hint">Die Seite sperrt ihn an deinem Standort.</string>
     <string name="err_live">Noch nicht bereit</string>

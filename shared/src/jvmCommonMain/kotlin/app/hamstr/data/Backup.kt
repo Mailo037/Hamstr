@@ -20,6 +20,7 @@ object Backup {
 
     /** Settings that belong to this device; a backup coming in leaves them as they are. */
     private val LOCAL = setOf(
+        "youtubeGuest",
         "lastUpdateCheck", "lastCheekCheck", "lastAppCheck", "seenRelease", "askedNotifications", "notifications",
         "deviceName", "toured", "language", "trayOnClose", "startWithSystem", "transferJobs", "clipSeen",
     )

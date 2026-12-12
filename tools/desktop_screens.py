@@ -154,6 +154,9 @@ def main():
         raise SystemExit("build the app first: ./gradlew :desktop:createDistributable")
     work = pathlib.Path(tempfile.mkdtemp(prefix="hamstr-desktop-"))
     data = seeded_data(a.seed, work) if a.seed else demo_data(a.serial, work)
+    # Match the English phone demo even when the host uses another language.
+    with (data / "settings.properties").open("a", encoding="utf8") as settings:
+        settings.write("language=en\n")
     if a.following:
         add_following(data)
     pages = [p for p in PAGES if not a.pages or p[0] in a.pages.split(",")]

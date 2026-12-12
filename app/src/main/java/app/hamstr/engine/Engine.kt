@@ -247,6 +247,7 @@ object Engine {
         for (url in listOf("https://music.youtube.com/search?q=$enc#songs", "ytsearch8:$query")) {
             val out = try {
                 val req = YoutubeDLRequest(url).apply {
+                    youtubeOptions("https://music.youtube.com", null)
                     addOption("--flat-playlist")
                     addOption("--playlist-end", 8)
                     addOption("--socket-timeout", 15)
@@ -302,11 +303,29 @@ object Engine {
     /** A stream to listen into a hit before stashing it: its audio URL and the headers it needs. */
     data class Stream(val url: String, val headers: Map<String, String>)
 
+    val youtubeSession by lazy { YoutubeSession(app.noBackupFilesDir) { Prefs.settings.value.youtubeGuest } }
+
+    private fun YoutubeDLRequest.youtubeOptions(url: String, jar: File?) {
+        val options = YoutubeSession.options(url, jar).iterator()
+        while (options.hasNext()) {
+            val flag = options.next()
+            if (flag == "--cookies") addOption(flag, options.next()) else addOption(flag)
+        }
+    }
+
+    private suspend fun extract(url: String, req: YoutubeDLRequest) = youtubeSession.useFor(url) { jar ->
+        readRuntime {
+            req.youtubeOptions(url, jar)
+            if (jar == null) WarmYtDlp.execute(req) ?: YoutubeDL.getInstance().execute(req)
+            else YoutubeDL.getInstance().execute(req)
+        }
+    }
+
     suspend fun previewStream(url: String): Stream? = withContext(Dispatchers.IO) {
         awaitReady()
         // YouTube turns some guests away ("not a bot"); the other public clients usually play.
         val out = try {
-            YoutubeAccess.run(url) { client ->
+            YoutubeAccess.run(url, mayRetry = { !youtubeSession.active }) { client ->
                 val req = YoutubeDLRequest(url).apply {
                     addOption("-f", "bestaudio[ext=m4a]/bestaudio/best")
                     addOption("--no-playlist")
@@ -315,7 +334,7 @@ object Engine {
                     addOption("--dump-json")
                     if (client != null) addOption("--extractor-args", "youtube:player_client=$client")
                 }
-                readRuntime { WarmYtDlp.execute(req) ?: YoutubeDL.getInstance().execute(req) }
+                extract(url, req)
             }.out
         } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.d(TAG, "No preview for $url", e); return@withContext null }
         val o = runCatching { JSONObject(out.lines().first { it.startsWith("{") }) }.getOrNull() ?: return@withContext null
@@ -340,7 +359,7 @@ object Engine {
             addOption("--cache-dir", extractorCacheDir.absolutePath)
             addOption("--dump-single-json")
         }
-        mediaInfo(url, JSONObject(readRuntime { WarmYtDlp.execute(req) ?: YoutubeDL.getInstance().execute(req) }.out))
+        mediaInfo(url, JSONObject(extract(url, req).out))
     }
 
     /** Puts a finished look-up in place, as if [MediaInfo.url] had just been resolved. The debug build's demo mode uses it. */
@@ -380,7 +399,7 @@ object Engine {
         }
         // A channel's page lists its tabs; its videos are what there is to pick from, the newest hundred.
         val channel = MediaLinks.feed(url) == MediaLinks.Feed.Channel
-        val response = YoutubeAccess.run(url) { client ->
+        val response = YoutubeAccess.run(url, mayRetry = { !youtubeSession.active }) { client ->
             val req = YoutubeDLRequest(if (channel) Subscriptions.feedUrl(url) else url).apply {
                 if (channel) addOption("--playlist-end", 100)
                 // A video in a playlist is the playlist only when whole playlists are switched on.
@@ -392,12 +411,12 @@ object Engine {
                 addOption("--dump-single-json")
                 if (client != null) addOption("--extractor-args", "youtube:player_client=$client")
             }
-            readRuntime { WarmYtDlp.execute(req) ?: YoutubeDL.getInstance().execute(req) }
+            extract(url, req)
         }
         val json = JSONObject(response.out)
         return Preview(
             mediaInfo(url, json), response.out,
-            !json.optBoolean("is_live") && !json.optBoolean("is_upcoming") &&
+            !(YoutubeAccess.isYoutube(url) && youtubeSession.active) && !json.optBoolean("is_live") && !json.optBoolean("is_upcoming") &&
                 json.optString("live_status") !in listOf("is_live", "is_upcoming", "post_live") &&
                 json.optString("_type", "video") == "video",
         )
@@ -458,7 +477,8 @@ object Engine {
         awaitReady()
         val cineSrc = CineSrcTarget.parse(task.url) != null
         if (cineSrc) preview(task.url) // Instant stash also needs WebView resolution before either engine starts.
-        if (Prefs.settings.value.engine == DownloadEngine.Cheek && Cheek.handles(task)) {
+        val signedIn = YoutubeAccess.isYoutube(task.url) && youtubeSession.active
+        if (!signedIn && Prefs.settings.value.engine == DownloadEngine.Cheek && Cheek.handles(task)) {
             val res = executeCheek(task, callback)
             // Formats cheek can't fetch (DASH fragments, DRM) go to yt-dlp after all.
             if (!Cheek.unsupported(res)) return@withContext res
@@ -468,7 +488,7 @@ object Engine {
         if (!cineSrc && !YoutubeAccess.isYoutube(task.url) && previews.get(task.url) == null && readRuntime { WarmYtDlp.extractor(task.url) }?.equals("Generic", ignoreCase = true) != false) {
             filePreview(task.url)?.let { previews.put(task.url, it) }
         }
-        val initialRequest = request(task)
+        val initialRequest = request(task, reusePreview = !signedIn)
         try {
             executeYtDlp(task, initialRequest, callback)
         } catch (e: YoutubeDLException) {
@@ -489,7 +509,7 @@ object Engine {
         task: DownloadTask,
         initialRequest: YoutubeDLRequest,
         callback: ((Float, Long, String) -> Unit)?,
-    ): YoutubeDLResponse = YoutubeAccess.run(task.url, mayRetry = { !pathFile(task).exists() }) { client ->
+    ): YoutubeDLResponse = YoutubeAccess.run(task.url, mayRetry = { !youtubeSession.active && !pathFile(task).exists() }) { client ->
         val req = if (client == null) initialRequest else {
             // A client change needs fresh stream URLs, rather than the previous info JSON.
             previews.invalidate(task.url)
@@ -497,7 +517,10 @@ object Engine {
                 addOption("--extractor-args", "youtube:player_client=$client")
             }
         }
-        readRuntime { YoutubeDL.getInstance().execute(req, task.id, callback) }
+        youtubeSession.useFor(task.url) { jar ->
+            req.youtubeOptions(task.url, jar)
+            readRuntime { YoutubeDL.getInstance().execute(req, task.id, callback) }
+        }
     }
 
     /**

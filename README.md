@@ -27,6 +27,7 @@
 **Stash**
 - Share from YouTube, Instagram, TikTok, SoundCloud, Reddit, X, Twitch and the [1,800+ other sites yt-dlp knows](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md).
 - Glyph song, playlist and album links resolve through Cheek, with the existing playlist picker. Official 30-second previews are marked; the public Glyph web player exposes up to 200 songs per share.
+- YouTube guest mode is on by default. Hamstr ignores saved sessions and browser cookies and spaces out YouTube requests. YouTube may still require verification. To use a session, open Settings › Engine › Import YouTube cookies and choose your own [YouTube cookies.txt](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies) in Netscape format. Hamstr keeps a local plain-text copy of YouTube cookies outside its backups. Keep the export private. Importing turns guest mode off. Turn it back on to pause use of the session, or remove the copy on the same screen. YouTube can still limit downloads or restrict your account.
 - Choose video (up to 4K; mp4, mkv or webm), audio (opus, m4a or mp3) or your own yt-dlp format string. Subtitles and whole playlists are optional.
 - Downloads run in a queue with progress notifications. You can pause, resume and retry them, and run up to three at once.
 - Cheek fetches supported files and HLS/DASH fragments over parallel connections. Settings › Engine lets you switch to yt-dlp.

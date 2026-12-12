@@ -25,6 +25,15 @@
     <string name="err_age">Возрастное ограничение</string>
     <string name="err_age_hint">Сайт показывает это только взрослым, которые вошли в аккаунт.</string>
     <string name="err_login">Сайт требует вход</string>
+    <string name="youtube_import">Импортировать файлы cookie YouTube</string>
+    <string name="youtube_replace">Заменить файлы cookie YouTube</string>
+    <string name="youtube_remove">Удалить файлы cookie YouTube</string>
+    <string name="youtube_hint">Выберите свой файл cookies.txt в формате Netscape. Hamstr хранит файлы cookie YouTube на устройстве. Никому не передавайте файл.</string>
+    <string name="youtube_invalid">Не удалось изменить сеанс. Выберите действующий файл входа в YouTube в формате Netscape.</string>
+    <string name="youtube_guest">Гостевой режим YouTube</string>
+    <string name="youtube_guest_hint">Без сохранённых файлов cookie и данных браузера. Выключите режим, чтобы выбрать cookies.txt.</string>
+    <string name="youtube_guest_saved">В гостевом режиме Hamstr не использует сохранённый сеанс. Выключите режим, чтобы вернуться к нему.</string>
+    <string name="youtube_login_hint">YouTube требует проверки. Повторите попытку позже или выберите сеанс в разделе Настройки › Движок.</string>
     <string name="err_login_hint">Сейчас сайт не пускает загрузки без аккаунта. Часто помогает немного подождать и попробовать снова.</string>
     <string name="err_geo">Недоступно в твоей стране</string>
     <string name="err_geo_hint">Сайт блокирует это в твоём регионе.</string>

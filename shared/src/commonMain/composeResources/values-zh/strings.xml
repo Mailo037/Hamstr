@@ -25,6 +25,15 @@
     <string name="err_age">年龄限制</string>
     <string name="err_age_hint">该网站只向已登录的成年用户显示此内容。</string>
     <string name="err_login">该网站需要登录</string>
+    <string name="youtube_import">导入 YouTube Cookie</string>
+    <string name="youtube_replace">替换 YouTube Cookie</string>
+    <string name="youtube_remove">移除 YouTube Cookie</string>
+    <string name="youtube_hint">请选择自己的 Netscape 格式 cookies.txt 文件。Hamstr 会将 YouTube Cookie 保存在本机。请勿分享此文件。</string>
+    <string name="youtube_invalid">无法更新会话。请选择有效的 Netscape 格式 YouTube 登录文件。</string>
+    <string name="youtube_guest">YouTube 访客模式</string>
+    <string name="youtube_guest_hint">不使用已保存的 Cookie 或浏览器 Cookie。关闭后即可选择 cookies.txt。</string>
+    <string name="youtube_guest_saved">访客模式下不会使用已保存的会话。关闭此模式即可重新使用。</string>
+    <string name="youtube_login_hint">YouTube 要求验证。请稍后重试，或在设置 › 引擎中选择会话。</string>
     <string name="err_login_hint">目前该网站拒绝未登录账号的下载请求。稍等一会儿再试通常有效。</string>
     <string name="err_geo">你所在的国家或地区无法使用</string>
     <string name="err_geo_hint">该网站在你所在的位置屏蔽了此内容。</string>

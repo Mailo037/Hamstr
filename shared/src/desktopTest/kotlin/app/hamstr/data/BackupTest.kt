@@ -18,12 +18,12 @@ class BackupTest {
         Positions.init(PropertiesFile(File(dir, "positions.properties")))
         // The list stays in memory: initialising it here would take the folder DownloadStoreTest sets up.
         try {
-            Prefs.edit { it.copy(accent = 0xFF5AB4FF.toInt(), eqOn = true, eqPreset = "rock", crossfade = 6, deviceName = "Laptop") }
+            Prefs.edit { it.copy(accent = 0xFF5AB4FF.toInt(), eqOn = true, eqPreset = "rock", crossfade = 6, deviceName = "Laptop", youtubeGuest = false) }
             DownloadStore.replace(listOf(task("a", Status.Done), task("b", Status.Running)))
             Positions.save("a", 90_000, 200_000)
             val text = Backup.export("1.0.0")
 
-            Prefs.edit { it.copy(accent = 0xFFFF6B6B.toInt(), eqOn = false, eqPreset = "flat", crossfade = 0, deviceName = "Other") }
+            Prefs.edit { it.copy(accent = 0xFFFF6B6B.toInt(), eqOn = false, eqPreset = "flat", crossfade = 0, deviceName = "Other", youtubeGuest = true) }
             DownloadStore.replace(listOf(task("a", Status.Done)))
             Positions.clear("a")
             val restored = Backup.restore(text)
@@ -35,6 +35,7 @@ class BackupTest {
             assertEquals(6, s.crossfade)
             // Each device keeps its own name.
             assertEquals("Other", s.deviceName)
+            assertEquals(true, s.youtubeGuest)
             assertEquals(1, restored.downloads)
             assertEquals(listOf("a", "b"), DownloadStore.tasks.value.map { it.id })
             // What was downloading there waits here instead of starting by itself.
