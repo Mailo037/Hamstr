@@ -107,6 +107,18 @@ The installers aren't signed yet, so Windows SmartScreen (*More info › Run any
 
 On the computer the library lists everything you stashed, with search, and plays videos and songs in Hamstr's own player. Pick quality and format for a link under *Options* in the + sheet, or drop links and files on the window.
 
+### Chrome extension
+
+Open `chrome://extensions` in Chrome 116 or later, turn on **Developer mode**, choose **Load unpacked** and select the [chrome](chrome) folder from this checkout. Pin Hamstr to the toolbar. After updating the folder, click **Reload** on the extension card.
+
+- **Save MP4** works without the desktop app for supported public YouTube videos. Open a video or paste a watch, Shorts or youtu.be link. Choose the quality in the new tab, select the destination and leave the tab open. Hamstr combines H.264 video and AAC audio locally without re-encoding. Only download videos you have permission to save.
+- **Save in Chrome** works on its own for direct files. Pick a detected media file, paste a file URL or right-click a link, image, video or audio clip. A link to an ordinary web page can save HTML. Follow progress in Chrome’s downloads.
+- **Send to Hamstr** adds the link to the running desktop app using your default download settings. Use it for video pages and streams that need extraction or conversion. Start a desktop build from this checkout first. If an older copy is running in the tray, quit it first.
+
+The popup looks for direct links in the active page when opened. YouTube downloads request public tracks directly from YouTube and Google Video without sign-in cookies. The extension removes its own Origin header only on its YouTube player request. Availability depends on YouTube’s player responses. Live streams, protected videos and videos requiring sign-in are unsupported. The MP4 writer uses [Mediabunny](chrome/vendor/README.txt).
+
+The extension checks for Hamstr on `127.0.0.1:47614` and sends a URL to the desktop app only when you choose Hamstr. Browser cookies are not forwarded to the app. The local listener checks the extension origin and assumes programs running on the computer are trusted.
+
 ## How it works
 
 Cineby/CineSrc movie and episode links, including

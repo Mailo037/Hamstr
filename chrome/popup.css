@@ -1,0 +1,27 @@
+* { box-sizing: border-box }
+body { margin: 0; width: 380px; padding: 18px; background: #141414; color: #eee; font: 14px/1.45 system-ui, sans-serif }
+header, .actions, .item { display: flex; align-items: center; gap: 8px }
+header { font-size: 19px; font-weight: 700; margin-bottom: 20px }
+#status { margin-left: auto; font-size: 12px; font-weight: 500; color: #aaa }
+#status.online { color: #43d5a5 }
+label, h2 { display: block; font-size: 13px; font-weight: 600; margin: 0 0 8px }
+input, button { font: inherit; color: inherit; border: 0; background: #262626; border-radius: 12px; padding: 10px 12px }
+input { width: 100%; margin-bottom: 10px }
+button { cursor: pointer; font-weight: 600; transition: background .16s, transform .16s }
+.actions button { flex: 1; padding-inline: 5px }
+button:hover { background: #343434 }
+button:active { transform: scale(.96) }
+button:disabled { opacity: .6 }
+#chrome, .direct { background: #ff9a3c; color: #1a0f04 }
+#chrome:hover, .direct:hover { background: #ffaf64 }
+p, #list { color: #aaa; font-size: 13px }
+p { min-height: 38px; margin: 10px 0 14px }
+p.success { color: #43d5a5 }
+p.error { color: #f08080 }
+section { border-top: 1px solid #363636; padding-top: 14px }
+#list { max-height: 260px; overflow: auto }
+.item { padding: 6px 0 }
+.item span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.item button { padding: 7px 10px; border-radius: 10px }
+:focus-visible { outline: 2px solid #ff9a3c; outline-offset: 2px }
+@media (prefers-reduced-motion: reduce) { button { transition: none } }

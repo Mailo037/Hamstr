@@ -1,0 +1,95 @@
+{
+  "description": {
+    "message": "Download files in Chrome or send links to the Hamstr desktop app."
+  },
+  "link": {
+    "message": "Page or file link"
+  },
+  "app": {
+    "message": "Send to Hamstr"
+  },
+  "chrome": {
+    "message": "Save in Chrome"
+  },
+  "hint": {
+    "message": "Paste a YouTube video or a direct file link to save it in Chrome."
+  },
+  "media": {
+    "message": "Media and downloads on this page"
+  },
+  "connected": {
+    "message": "App connected"
+  },
+  "standalone": {
+    "message": "Chrome only"
+  },
+  "empty": {
+    "message": "No direct media links found."
+  },
+  "invalid": {
+    "message": "Enter an HTTP or HTTPS link."
+  },
+  "stream": {
+    "message": "Send this stream to Hamstr."
+  },
+  "offline": {
+    "message": "Open Hamstr on this computer and try again."
+  },
+  "failed": {
+    "message": "Chrome could not start the download."
+  },
+  "started": {
+    "message": "Download started. Check Chrome’s downloads for progress."
+  },
+  "queued": {
+    "message": "Added to the Hamstr queue."
+  },
+  "unconfirmed": {
+    "message": "No confirmation. Check the Hamstr queue before trying again."
+  },
+  "youtubeHint": {
+    "message": "Choose a quality and save the video with sound in a new tab. No app needed."
+  },
+  "saveMp4": {
+    "message": "Save MP4"
+  },
+  "videoLink": {
+    "message": "Use a link to a single YouTube video."
+  },
+  "opened": {
+    "message": "Choose the quality in the new tab."
+  },
+  "quality": {
+    "message": "Video quality"
+  },
+  "cancel": {
+    "message": "Cancel"
+  },
+  "retry": {
+    "message": "Try again"
+  },
+  "fileError": {
+    "message": "Unable to write the file. Choose a different location."
+  },
+  "keepOpen": {
+    "message": "Keep this tab open until the download finishes."
+  },
+  "saved": {
+    "message": "MP4 saved with sound. You can close this tab."
+  },
+  "cancelled": {
+    "message": "Download cancelled."
+  },
+  "transferError": {
+    "message": "Could not finish saving. Check your connection and free space, then try again."
+  },
+  "loading": {
+    "message": "Checking available video qualities…"
+  },
+  "unavailable": {
+    "message": "YouTube did not provide downloadable MP4 tracks. Only public, unrestricted videos are supported."
+  },
+  "localMp4": {
+    "message": "Chrome combines video and audio on this device. No desktop app needed."
+  }
+}

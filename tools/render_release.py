@@ -12,11 +12,11 @@ from PIL import Image, ImageDraw
 
 from render_product import ACCENT, CANVAS, INK, MUTED, OUT, drop, font, glow, phone, raster, window
 
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 FEATURES = [
-    ("YOUTUBE GUEST MODE", "Start without a saved sign-in"),
-    ("OPTIONAL SIGN-IN", "Use your own YouTube cookies"),
-    ("BACK TO GUEST MODE", "Pause a session or remove it anytime"),
+    ("CHROME EXTENSION", "Save from Chrome, with or without Hamstr"),
+    ("YOUTUBE MP4 ALONE", "Pick the quality and save with sound, no app needed"),
+    ("SEND TO HAMSTR", "Send the link straight to the desktop app"),
 ]
 # A desktop_*.png is drawn as a window; after it, phone shots stand in front of its corner, and a
 # second window (a desktop_*.png or setup_*.png capture) sits at its lower left.
@@ -26,7 +26,8 @@ FEATURES = [
 # 0.10.13: emulator screenshots of the song player with the drawer closed, half and all the way up.
 # 0.10.14: emulator screenshots from tools/demo_screens.py: the calmer stash, the shorter share sheet, a song.
 # 0.10.15: emulator screenshots from tools/demo_screens.py: the stash and the library, which load faster, and a song.
-SHOTS = [("engine.png", "Guest mode"), ("share.png", "Add a link"), ("player.png", "Play")]
+# 0.12.0: Chromium screenshots of the Chrome extension's popup and MP4 picker, from tools/chrome_screens.py.
+SHOTS = [("panel_chrome.png", "Chrome extension")]
 
 
 def sharing_panel(shots):
@@ -45,6 +46,20 @@ def sharing_panel(shots):
     panel.save(shots / "panel_sharing.png")
 
 
+def chrome_panel(shots):
+    """Compose the Chrome extension captures (tools/chrome_screens.py) side by side."""
+    panel = Image.new("RGBA", (1120, 800), (0, 0, 0, 0))
+    d = ImageDraw.Draw(panel)
+    for x, name, label, box in [(0, "chrome_popup.png", "POPUP", (460, 660)),
+                                (580, "chrome_video.png", "SAVE MP4", (540, 660))]:
+        source = Image.open(shots / name).convert("RGBA")
+        source.thumbnail(box, Image.Resampling.LANCZOS)
+        mask = Image.new("L", source.size, 0)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, source.width - 1, source.height - 1), 28, fill=255)
+        source.putalpha(mask)
+        panel.alpha_composite(source, (x, 130))
+        d.text((x + 8, 58), label, font=font("jetbrains_mono_600.ttf", 28), fill=ACCENT)
+    panel.save(shots / "panel_chrome.png")
 
 
 def release(shots):
@@ -99,5 +114,7 @@ if __name__ == "__main__":
     shots = pathlib.Path(sys.argv[1])
     if SHOTS[0][0] == "panel_sharing.png":
         sharing_panel(shots)
+    if SHOTS[0][0] == "panel_chrome.png":
+        chrome_panel(shots)
     release(shots).save(out / f"v{VERSION}.png", optimize=True)
     print("ok")

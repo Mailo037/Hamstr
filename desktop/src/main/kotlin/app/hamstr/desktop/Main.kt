@@ -76,6 +76,8 @@ fun main(args: Array<String>) {
     Subscriptions.init(Paths.data)
     Downloads.control = Queue
     Queue.start()
+    runCatching { ChromeBridge.start { Queue.stash(it) } }
+        .onFailure { app.hamstr.Log.w("HamstrChrome", "Chrome bridge unavailable", it) }
     FileChecks.refresh()
     // Started again by an update: did the new version arrive?
     args.firstOrNull { it.startsWith(Updater.UPDATED_FLAG) }?.let { Updater.restarted(it.removePrefix(Updater.UPDATED_FLAG)) }

@@ -1,0 +1,26 @@
+[
+  {
+    "id": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "requestHeaders": [
+        {
+          "header": "origin",
+          "operation": "remove"
+        }
+      ]
+    },
+    "condition": {
+      "initiatorDomains": [
+        "gpgbbinomhlodadhdmccckjcidnhghfn"
+      ],
+      "urlFilter": "|https://www.youtube.com/youtubei/v1/player?prettyPrint=false|",
+      "requestMethods": [
+        "post"
+      ],
+      "resourceTypes": [
+        "xmlhttprequest"
+      ]
+    }
+  }
+]

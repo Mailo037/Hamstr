@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "Hamstr",
+  "version": "1.1.0",
+  "minimum_chrome_version": "116",
+  "default_locale": "en",
+  "description": "__MSG_description__",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsfWWjLPh30HpNfFsSl15vkF1nDqgRi61ySNvsikEkoL4g5dYR8bWo4BANc1lvVIFNwQ+WkakxccSmzeVaHDAkRf22b6DTqan6U0ot5P1Ut0o0ErbzkzjF/c2nzjYEy5hW9Lt2K5iScvORMB4zScDqlEgShR2L7YZKebMrthKQW2kqH2v3GlvKsGU4/0A7JJ9VBmdCM5H6e31r0pVygBzxKZbFwn9uo1iITCUYjrDmj7gw/wG+SCH87w4DAx67kOP4ld6v/dmCRziZkVmJ7L474+J+KRZAx5saRDyv+Bvm25bjcvP/9Hl92fGC/G8VXBR7MJnt/oiTccznfsRwd+CkwIDAQAB",
+  "icons": {
+    "16": "16.png",
+    "32": "32.png",
+    "48": "48.png",
+    "128": "128.png"
+  },
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "downloads",
+    "contextMenus",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "https://www.youtube.com/*",
+    "https://*.googlevideo.com/*"
+  ],
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "player",
+        "enabled": true,
+        "path": "player-rules.json"
+      }
+    ]
+  }
+}

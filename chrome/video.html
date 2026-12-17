@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hamstr · YouTube</title>
+  <link rel="stylesheet" href="popup.css">
+  <link rel="stylesheet" href="video.css">
+  <script type="module" src="video.js"></script>
+</head>
+<body>
+  <header><img src="48.png" width="32" height="32" alt=""> Hamstr <span id="status">YouTube · MP4</span></header>
+  <main>
+    <h1 id="title" dir="auto">YouTube</h1>
+    <div id="options" hidden>
+      <label for="quality" id="label"></label>
+      <select id="quality"></select>
+    </div>
+    <progress id="progress" max="100"></progress>
+    <p id="feedback" role="status"></p>
+    <button class="direct" id="save" hidden></button>
+    <button id="cancel" hidden></button>
+    <button id="retry" hidden></button>
+  </main>
+</body>
+</html>

@@ -205,7 +205,7 @@ compose.desktop {
             vendor = "Hamstr"
             licenseFile = rootProject.file("LICENSE")
             appResourcesRootDir = layout.dir(bundleTools.map { it.destinationDir })
-            modules("java.net.http", "java.prefs", "jdk.crypto.ec", "jdk.unsupported")
+            modules("java.net.http", "jdk.httpserver", "java.prefs", "jdk.crypto.ec", "jdk.unsupported")
 
             windows {
                 iconFile = project.file("icons/hamstr.ico")
