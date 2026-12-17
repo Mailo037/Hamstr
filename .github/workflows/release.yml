@@ -91,13 +91,14 @@ jobs:
       - name: Build
         run: ./gradlew --no-daemon assembleRelease -Phamstr.version="${TAG#v}"
 
-      - name: Collect APKs
+      - name: Collect APKs and the Chrome extension
         run: |
           VERSION="${TAG#v}"
           mkdir dist
           for abi in arm64-v8a armeabi-v7a x86_64 universal; do
             cp "app/build/outputs/apk/release/app-$abi-release.apk" "dist/Hamstr-$VERSION-$abi.apk"
           done
+          python3 -m zipfile -c "dist/Hamstr-$VERSION-chrome.zip" chrome
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
           ls -la dist
 
