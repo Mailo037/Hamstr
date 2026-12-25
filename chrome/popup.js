@@ -3,7 +3,7 @@ import { youtubeId } from './youtube.js'
 
 const text = key => chrome.i18n.getMessage(key)
 const get = id => document.getElementById(id)
-document.documentElement.lang = chrome.i18n.getUILanguage()
+document.documentElement.lang = 'en'
 for (const el of document.querySelectorAll('[data-text]')) el.textContent = text(el.dataset.text)
 
 function connection(online) {

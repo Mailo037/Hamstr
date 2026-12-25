@@ -2,6 +2,16 @@
 
 Notes for anyone (human or agent) changing the code. The README is for people who use the app.
 
+## Where to work
+
+These rules hold on every computer and for every agent.
+
+- Never build on your own computer: no Gradle, no cargo, no installers. GitHub Actions builds, on every push to `main` and for every release. The build commands below are for GitHub and for outside contributors; run one locally only when the owner asks for it.
+- Test only the minimum: the small test that fits the change, e.g. `node --test tools/chrome.test.mjs` for the Chrome extension. Tests that need Gradle run on GitHub.
+- Work straight on `main`, without branches or worktrees. Pull before you start and push when you are done or change computers. Never work on Hamstr on two computers at once.
+- PC0373 is for small changes, with one project and one agent at a time (it has little memory). Heavy work, the emulator and the release pictures belong on PC0372.
+- `signing/` stays on PC0372 and never goes into git.
+
 ## Layout
 
 Hamstr is one app on two kinds of device: the phone app (`app/`) and the desktop app for Windows, macOS and Linux (`desktop/`). Both are built from the shared module (`shared/`) with [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/), so a screen, a component or a rule written there shows up in both.

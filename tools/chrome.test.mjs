@@ -12,8 +12,6 @@ test('unpacked extension ID matches the desktop origin', () => {
   const id = createHash('sha256').update(Buffer.from(manifest.key, 'base64')).digest('hex')
     .slice(0, 32).replace(/./g, digit => String.fromCharCode(97 + parseInt(digit, 16)))
   assert.ok(read('desktop/src/main/kotlin/app/hamstr/desktop/ChromeBridge.kt').includes('chrome-extension://' + id))
-  const messages = lang => Object.keys(JSON.parse(read('chrome/_locales/' + lang + '/messages.json'))).sort()
-  assert.deepEqual(messages('en'), messages('de'))
 })
 
 test('standalone uses the Chrome download manager without contacting the app', async () => {

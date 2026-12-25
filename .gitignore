@@ -25,3 +25,7 @@ desktop/ble/target/
 # JVM crash logs
 hs_err_pid*.log
 replay_pid*.log
+
+# Packed Chrome extension and what Chrome generates when loading it unpacked
+/dist/
+chrome/_metadata/

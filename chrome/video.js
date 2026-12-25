@@ -9,7 +9,7 @@ const progress = get('progress')
 const save = get('save')
 const cancel = get('cancel')
 const retry = get('retry')
-document.documentElement.lang = chrome.i18n.getUILanguage()
+document.documentElement.lang = 'en'
 get('label').textContent = text('quality')
 save.textContent = text('saveMp4')
 cancel.textContent = text('cancel')
@@ -57,7 +57,8 @@ async function start({ title, videos, audio }) {
       get('feedback').textContent = percent + '% · ' + text('keepOpen')
     })
     message('saved', 'success')
-  } catch {
+  } catch (error) {
+    console.error('Hamstr: saving failed', error)
     if (controller.signal.aborted) {
       save.hidden = save.disabled = quality.disabled = false
       progress.hidden = true
@@ -83,4 +84,7 @@ async function load() {
   get('options').hidden = save.hidden = false
   message('localMp4')
 }
-load().catch(() => failure('unavailable'))
+load().catch(error => {
+  console.error('Hamstr: loading failed', error)
+  failure('unavailable')
+})
