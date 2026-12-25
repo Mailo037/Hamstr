@@ -67,6 +67,9 @@ object Queue : DownloadControl {
     private const val CHEEK_SUBTITLES = "0.3.2"
     private val POSTPROCESSOR = Regex("""^\[(\w+)]""")
     private val CHEEK_UNSUPPORTED = Regex("isn't supported yet|has no URL|use yt-dlp", RegexOption.IGNORE_CASE)
+    private val REFUSED = Regex("(?:server said|HTTP Error|HTTP) (?:403|410)", RegexOption.IGNORE_CASE)
+    /** The stream URLs themselves were turned down: only new ones help. */
+    internal fun refused(err: String) = REFUSED.containsMatchIn(err)
     // Seconds before each automatic retry of a broken connection, as on the phone.
     private val BACKOFF = listOf(5, 15, 30, 60, 120)
 
@@ -110,7 +113,7 @@ object Queue : DownloadControl {
     val youtubeSession by lazy { YoutubeSession(Paths.data) { Prefs.settings.value.youtubeGuest } }
 
     private suspend fun extract(url: String, cmd: List<String>) = youtubeSession.useFor(url) { jar ->
-        output(cmd.take(1) + YoutubeSession.options(url, jar) + cmd.drop(1))
+        output(cmd.take(1) + YoutubeSession.options(url, jar) + Tools.jsRuntime + cmd.drop(1))
     }
 
     override suspend fun feed(url: String): MediaInfo {
@@ -294,10 +297,11 @@ object Queue : DownloadControl {
             } else null
             val youtube = YoutubeSession.isYoutube(task.url)
             val signedIn = youtube && youtubeSession.active
-            val json = early ?: try { extract(task.url, listOf(
+            suspend fun resolve() = extract(task.url, listOf(
                 Tools.ytDlp.path, "--dump-single-json", "--flat-playlist", "--socket-timeout", "15",
                 "--cache-dir", Paths.cache.path, if (Prefs.settings.value.playlists) "--yes-playlist" else "--no-playlist", "--", task.url,
-            )) } catch (e: Exception) {
+            ))
+            val json = early ?: try { resolve() } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 if (!useCheek || nativeAttempted || signedIn ||
                     (youtube && Failures.isLogin(e.message))) throw e
@@ -318,12 +322,29 @@ object Queue : DownloadControl {
             if (!signedIn) infoFile.writeText(json)
             Paths.downloads.mkdirs()
             var run: Run? = null
+            var fresh = true // false once the stream URLs in infoFile were refused
             if (!signedIn && (single || native || (!youtube && cheekHandles(task, playlist = true))) && Prefs.settings.value.engine == DownloadEngine.Cheek && Tools.hasCheek && cheekHandles(task)) {
                 run = cheek(task, infoFile, work, paths)
-                // Formats Cheek can't fetch (DASH fragments, DRM) go to yt-dlp after all.
-                if (!native && run.code != 0 && CHEEK_UNSUPPORTED.containsMatchIn(run.err) && paths.lines().isEmpty()) run = null.also { paths.delete() }
+                if (!native && run.code != 0 && paths.lines().isEmpty()) {
+                    // A site can refuse a stream URL halfway (YouTube does): fresh ones usually work.
+                    if (single && refused(run.err)) {
+                        Log.i(TAG, "${task.url} was refused, resolving it again: ${run.err.trim()}")
+                        infoFile.writeText(resolve())
+                        run = cheek(task, infoFile, work, paths)
+                    }
+                    // Formats Cheek can't fetch (DASH fragments, DRM) go to yt-dlp after all.
+                    if (run.code != 0 && paths.lines().isEmpty() && (CHEEK_UNSUPPORTED.containsMatchIn(run.err) || refused(run.err))) {
+                        fresh = !refused(run.err)
+                        run = null
+                        paths.delete()
+                    }
+                }
             }
-            if (run == null) run = ytDlp(task, if (single && !signedIn) infoFile else null, work, paths)
+            if (run == null) {
+                run = ytDlp(task, if (single && !signedIn && fresh) infoFile else null, work, paths)
+                // Once more from the page itself, with new stream URLs; the part file is resumed.
+                if (single && run.code != 0 && refused(run.err) && paths.lines().isEmpty()) run = ytDlp(task, null, work, paths)
+            }
             if (DownloadStore.get(task.id)?.status != Status.Running) return
             // A playlist whose songs mostly came keeps those; a single file that failed is a failure.
             if (run.code != 0 && (single || paths.lines().isEmpty())) error(run.err.lines().lastOrNull { it.contains("ERROR") }?.substringAfter("ERROR: ")
@@ -378,10 +399,13 @@ object Queue : DownloadControl {
             }
         }
         val root = JSONObject(infoFile.readText())
-        return exec(task.id, cmd) { line ->
+        // With --json Cheek says what went wrong on stdout, not on stderr.
+        var failure: String? = null
+        val run = exec(task.id, cmd) { line ->
             val e = runCatching { JSONObject(line) }.getOrNull() ?: return@exec
             when (e.optString("type")) {
                 "progress" -> progress(task.id, e.optDouble("percent", 0.0).toFloat() / 100f, e.optLong("speed"), if (e.isNull("eta")) -1 else e.optLong("eta", -1))
+                "error" -> failure = e.optString("message").ifBlank { null }
                 "stage" -> stage(task.id, Stage.fromEngine(e.optString("stage")))
                 "stage_progress" -> stageProgress(task.id, e.optDouble("percent", 0.0).toFloat() / 100f)
                 // Each song of a playlist says what it is; a single file falls back on the info JSON.
@@ -392,6 +416,7 @@ object Queue : DownloadControl {
                     .put("playlist_title", e.opt("playlist_title")).toString() + "\n")
             }
         }
+        return Run(run.code, failure ?: run.err)
     }
 
     private fun stageProgress(id: String, fraction: Float) {
@@ -406,6 +431,7 @@ object Queue : DownloadControl {
         val cmd = buildList {
             add(Tools.ytDlp.path)
             addAll(YoutubeSession.options(task.url, jar))
+            addAll(Tools.jsRuntime)
             if (infoFile != null) addAll(listOf("--load-info-json", infoFile.path))
             addAll(listOf("-P", Paths.downloads.path, "-P", "temp:${work.path}", "-o", Formats.outputTemplate(task)))
             // One JSON line per finished file; a playlist leaves one per entry.

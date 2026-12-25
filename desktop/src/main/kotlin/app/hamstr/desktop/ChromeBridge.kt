@@ -36,7 +36,10 @@ internal object ChromeBridge {
         if (size !in 1..LIMIT) return 413
         val bytes = request.requestBody.readNBytes(size)
         if (bytes.size != size) return 400
-        val url = bytes.decodeToString()
+        // Browsers leave characters in a query that java.net.URI, here and in the engine, rejects.
+        val sent = bytes.decodeToString()
+        val url = if (runCatching { URI(sent) }.isSuccess) sent else
+            sent.replace(Regex("[|{}^`\\[\\]\\\\\"<>]")) { "%%%02X".format(it.value[0].code) }
         val uri = runCatching { URI(url) }.getOrNull() ?: return 400
         if (uri.scheme !in listOf("https", "http") || uri.host == null || uri.userInfo != null) return 400
         stash(url)

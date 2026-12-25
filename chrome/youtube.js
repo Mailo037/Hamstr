@@ -32,8 +32,29 @@ export function selectTracks(player, id) {
   return { title: details.title || id, audio, videos }
 }
 
+// YouTube refuses the media of some fresh sessions after the first megabyte, on every track
+// at once. The last bytes of a track tell before a save starts.
+async function playable({ audio }) {
+  const size = Number(audio.contentLength)
+  const response = await fetch(audio.url, {
+    credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(15000),
+    headers: { Range: 'bytes=' + Math.max(0, size - 64) + '-' + (size - 1) }
+  })
+  await response.arrayBuffer()
+  return response.status === 206
+}
+
 export async function resolveVideo(id) {
   if (!/^[\w-]{11}$/.test(id)) return null
+  // Another anonymous session usually gets links that work.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const tracks = await resolveOnce(id)
+    if (!tracks || await playable(tracks)) return tracks
+  }
+  throw Error('YouTube refused the media')
+}
+
+async function resolveOnce(id) {
   // The regular watch page often exposes only a streaming manifest. Request
   // individual public MP4 tracks from the player, with no account credentials.
   const page = await fetch('https://www.youtube.com/watch?v=' + id, {

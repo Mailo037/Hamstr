@@ -26,7 +26,9 @@ plugins {
 val appVersion = providers.gradleProperty("hamstr.version").get()
 val cheekRelease = providers.gradleProperty("hamstr.cheekVersion").get()
 // yt-dlp's standalone builds; the app updates its own copy later (yt-dlp -U).
-val ytDlpRelease = "2026.10.26"
+val ytDlpRelease = "2026.12.12"
+// The JavaScript runtime yt-dlp needs for YouTube (github.com/yt-dlp/yt-dlp/wiki/EJS).
+val denoRelease = "2.9.10"
 
 dependencies {
     implementation(project(":shared"))
@@ -59,7 +61,7 @@ val hostOs = System.getProperty("os.name").lowercase().let {
 val hostArch = if (System.getProperty("os.arch").lowercase().let { it == "aarch64" || it == "arm64" }) "arm64" else "x64"
 
 /**
- * Puts yt-dlp, Cheek, FFmpeg and ffprobe for this host into build/tools/<os>-<arch>, where
+ * Puts yt-dlp, Deno, Cheek, FFmpeg and ffprobe for this host into build/tools/<os>-<arch>, where
  * Compose ships them next to the app (appResourcesRootDir). Every download is checked against
  * the checksums its release publishes. A desktop installer is built on the system it is for,
  * so CI runs this once per OS.
@@ -69,6 +71,7 @@ abstract class FetchTools @Inject constructor() : DefaultTask() {
     @get:Input abstract val arch: Property<String>
     @get:Input abstract val cheekVersion: Property<String>
     @get:Input abstract val ytDlpVersion: Property<String>
+    @get:Input abstract val denoVersion: Property<String>
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
     private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
@@ -108,6 +111,20 @@ abstract class FetchTools @Inject constructor() : DefaultTask() {
             else -> if (arch.get() == "arm64") "yt-dlp_linux_aarch64" else "yt-dlp_linux"
         }
         put("yt-dlp", verified("$ytBase/$ytName", sums("$ytBase/SHA2-256SUMS")[ytName]))
+
+        val cpu = if (arch.get() == "arm64") "aarch64" else "x86_64"
+        val denoName = "deno-$cpu-" + when (os.get()) {
+            "windows" -> "pc-windows-msvc"
+            "macos" -> "apple-darwin"
+            else -> "unknown-linux-gnu"
+        } + ".zip"
+        val denoUrl = "https://github.com/denoland/deno/releases/download/v${denoVersion.get()}/$denoName"
+        // The Windows checksum file is PowerShell's list, the others are sha256sum's.
+        val denoSum = Regex("\\b[0-9A-Fa-f]{64}\\b").find(String(fetch("$denoUrl.sha256sum")))?.value?.lowercase()
+        ZipInputStream(verified(denoUrl, denoSum).inputStream()).use { z ->
+            generateSequence { z.nextEntry }.first { it.name == "deno$exe" }
+            put("deno", z.readBytes())
+        }
 
         if (os.get() == "macos") {
             // Martin Riedl's signed static builds, pinned to FFmpeg 9.0.2.
@@ -154,6 +171,7 @@ val fetchTools by tasks.registering(FetchTools::class) {
     arch = hostArch
     cheekVersion = cheekRelease
     ytDlpVersion = ytDlpRelease
+    denoVersion = denoRelease
     outputDir = layout.buildDirectory.dir("tools")
 }
 

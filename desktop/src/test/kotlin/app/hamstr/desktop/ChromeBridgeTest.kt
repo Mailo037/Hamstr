@@ -29,7 +29,8 @@ class ChromeBridgeTest {
             for (bad in listOf("file:///secret", "http://user@host/", "blob:https://example.org/", "$link\n$link"))
                 assertEquals(400, post(bad))
             assertEquals(204, post(link))
-            assertEquals(listOf(link), links.toList())
+            assertEquals(204, post("https://example.org/a?x=1|2&y[]={z}"))
+            assertEquals(listOf(link, "https://example.org/a?x=1%7C2&y%5B%5D=%7Bz%7D"), links.toList())
         } finally {
             server.stop(0)
         }

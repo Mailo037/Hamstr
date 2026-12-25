@@ -92,6 +92,29 @@ test('only matching public MP4 tracks on the media host qualify', async () => {
   assert.equal(selectTracks(player, id), null)
 })
 
+test('a session whose media is refused is replaced by a fresh one', async () => {
+  const { resolveVideo } = await import('../chrome/youtube.js')
+  const id = 'aqz-KE-bpKQ'
+  const track = mimeType => ({ url: 'https://cdn.googlevideo.com/videoplayback', mimeType, contentLength: '5000000', height: 360 })
+  let players = 0, refused = 2
+  globalThis.fetch = async (url, options) => {
+    if (url.includes('/watch')) return new Response('"visitorData":"abc"')
+    if (url.includes('/player')) {
+      players++
+      return Response.json({ videoDetails: { videoId: id }, playabilityStatus: { status: 'OK' },
+        streamingData: { adaptiveFormats: [track('video/mp4; codecs="avc1"'), track('audio/mp4; codecs="mp4a"')] } })
+    }
+    assert.equal(options.headers.Range, 'bytes=4999936-4999999')
+    return new Response(null, { status: refused-- > 0 ? 403 : 206 })
+  }
+  assert.ok(await resolveVideo(id))
+  assert.equal(players, 3)
+  players = 0
+  refused = Infinity
+  await assert.rejects(resolveVideo(id), /refused/)
+  assert.equal(players, 5)
+})
+
 test('incomplete media never commits a partial MP4', async () => {
   const { saveVideo } = await import('../chrome/mux.js')
   const track = { contentLength: '512', url: 'https://cdn.googlevideo.com/videoplayback' }

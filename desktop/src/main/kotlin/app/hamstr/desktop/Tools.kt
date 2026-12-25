@@ -8,8 +8,8 @@ import java.nio.file.StandardCopyOption
 import java.util.concurrent.TimeUnit
 
 /**
- * yt-dlp, Cheek, FFmpeg and ffprobe. The installer brings them (desktop/build.gradle.kts,
- * fetchTools); on first start they are copied into the app's own folder, where they can be
+ * yt-dlp, Deno (which runs YouTube's player code for it), Cheek, FFmpeg and ffprobe. The installer
+ * brings them (desktop/build.gradle.kts, fetchTools); on first start they are copied into the app's own folder, where they can be
  * run and where yt-dlp can update itself. Cheek's updates (ToolUpdates) go next to the bundled
  * copy, one folder per version, and `cheek.current` names the one that runs.
  */
@@ -19,6 +19,12 @@ object Tools {
     val dir = File(Paths.data, "tools")
 
     val ytDlp get() = File(dir, "yt-dlp$exe")
+    private val deno get() = File(dir, "deno$exe")
+    /**
+     * Tells yt-dlp where its JavaScript runtime is. Without one it falls back to a YouTube
+     * client whose stream URLs are often refused (403) after the first megabyte.
+     */
+    val jsRuntime: List<String> get() = if (deno.isFile) listOf("--js-runtimes", "deno:${deno.path}") else emptyList()
     val ffmpeg get() = File(dir, "ffmpeg$exe")
     /** Hamstr's own Bluetooth helper (desktop/ble), for Nearby without a shared network. */
     val bluetooth get() = File(dir, "hamstr-ble$exe")

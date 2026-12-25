@@ -39,8 +39,9 @@ jobs:
       - name: Debug APKs
         run: ./gradlew --no-daemon assembleDebug
 
+      # fetchTools too: a tool that can't be fetched should fail here, not in a published release.
       - name: Desktop app
-        run: ./gradlew --no-daemon :desktop:compileKotlin
+        run: ./gradlew --no-daemon :desktop:compileKotlin :desktop:fetchTools
 
       - uses: actions/upload-artifact@v7
         with:
