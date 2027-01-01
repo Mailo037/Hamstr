@@ -1,3 +1,0 @@
-headers = HamstrPython.h
-headerFilter = HamstrPython.h
-compilerOpts = -IiosApp
