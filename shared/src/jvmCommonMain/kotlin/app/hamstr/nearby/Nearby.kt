@@ -1,4 +1,9 @@
 package app.hamstr.nearby
+import java.lang.Math
+import app.hamstr.ioDispatcher
+import app.hamstr.hamstrFormat
+import app.hamstr.locked
+import app.hamstr.nowMs
 
 import app.hamstr.Log
 import app.hamstr.data.AtomicJson
@@ -128,7 +133,7 @@ object Nearby {
     /** How long a device that isn't trusted yet waits for "Accept" on files. */
     private const val ASK_FOR = 120_000L
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private lateinit var store: KeyValues
     private lateinit var file: AtomicJson
     private lateinit var keys: KeyPair
@@ -143,7 +148,7 @@ object Nearby {
     val name: String get() = Prefs.settings.value.deviceName.ifBlank { defaultName }
 
     /** Where files from other devices land until they are complete; the app moves them on. */
-    @Volatile var inbox: File? = null
+    var inbox: File? = null
 
     private var transports: List<Transport> = emptyList()
     private var available = true
@@ -205,14 +210,12 @@ object Nearby {
     }
 
     /** Suspend radios when the host is in the background, without changing the user's setting. */
-    @Synchronized
-    fun setAvailable(value: Boolean) {
+    fun setAvailable(value: Boolean) = locked(this) {
         available = value
         updateAvailability()
     }
 
-    @Synchronized
-    private fun updateAvailability() {
+    private fun updateAvailability() = locked(this) {
         if (available && Prefs.settings.value.nearby) start() else stop()
     }
 
@@ -223,7 +226,7 @@ object Nearby {
         sweeper = scope.launch {
             while (true) {
                 delay(3_000)
-                val now = System.currentTimeMillis()
+                val now = nowMs()
                 _peers.update { all ->
                     all.mapValues { (_, p) -> if (p.online && now - p.seen > GONE_AFTER) p.copy(via = emptySet()) else p }
                         .filter { (_, p) -> p.online || remembered(p.id) }
@@ -246,7 +249,7 @@ object Nearby {
     // Remembered devices: the ones sent to or accepted from, kept in nearby.json.
     private val devices = mutableMapOf<String, Peer>()
 
-    private fun remembered(id: String) = synchronized(devices) { id in devices }
+    private fun remembered(id: String) = locked(devices) { id in devices }
 
     /** Whether files can go to [peer] now: over the shared network, or slower over Bluetooth. */
     fun takesFiles(peer: Peer) = transports.any { it is StreamTransport && it.reaches(peer.id) }
@@ -262,14 +265,14 @@ object Nearby {
      */
     fun seen(id: String, name: String, kind: DeviceKind, key: String, via: Via, plays: Boolean? = null) {
         if (id == this.id || idOf(unb64(key) ?: return) != id) return
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         var fresh = false
         _peers.update { all ->
             val old = all[id]
             fresh = old == null || via !in old.via
             all + (id to Peer(id, name, kind, key, now, (old?.via ?: emptySet()) + via, trusted = trusted(id), plays = plays ?: old?.plays ?: false))
         }
-        synchronized(devices) {
+        locked(devices) {
             devices[id]?.let { k -> if (k.name != name) { devices[id] = k.copy(name = name); save() } }
         }
         if (fresh && _outbox.value.any { it.to == id }) scope.launch { flush(id) }
@@ -289,7 +292,7 @@ object Nearby {
     suspend fun send(peer: Peer, url: String, title: String?): SendResult = scope.async {
         remember(peer)
         if (deliver(peer.id, peer.key, url, title)) return@async SendResult.Sent
-        _outbox.update { it + Outgoing(peer.id, url, title, System.currentTimeMillis()) }
+        _outbox.update { it + Outgoing(peer.id, url, title, nowMs()) }
         save()
         SendResult.Queued
     }.await()
@@ -337,11 +340,11 @@ object Nearby {
     fun askToPlay(from: Peer, title: String?): Boolean {
         val r = Request(UUID.randomUUID().toString(), from, "", title, play = true)
         val decision = CompletableDeferred<Boolean>()
-        synchronized(decisions) { decisions[r.id] = decision }
+        locked(decisions) { decisions[r.id] = decision }
         _requests.update { it + r }
         onRequest(r)
         val answer = runBlocking { withTimeoutOrNull(ASK_FOR) { decision.await() } } ?: false
-        synchronized(decisions) { decisions.remove(r.id) }
+        locked(decisions) { decisions.remove(r.id) }
         _requests.update { list -> list.filterNot { it.id == r.id } }
         return answer
     }
@@ -429,7 +432,7 @@ object Nearby {
     }
 
     private suspend fun flush(to: String) {
-        val key = synchronized(devices) { devices[to]?.key } ?: _peers.value[to]?.key ?: return
+        val key = locked(devices) { devices[to]?.key } ?: _peers.value[to]?.key ?: return
         for (o in _outbox.value.filter { it.to == to }) {
             if (!deliver(o.to, key, o.url, o.title)) return
             _outbox.update { it - o }
@@ -450,7 +453,7 @@ object Nearby {
      */
     fun receive(bytes: ByteArray, wire: Wire? = null): ByteArray? {
         val opened = Seal.open(keys.private, bytes) ?: return null
-        val m = runCatching { JSONObject(String(opened.plain, Charsets.UTF_8)) }.getOrNull() ?: return null
+        val m = runCatching { JSONObject((opened.plain).decodeToString()) }.getOrNull() ?: return null
         val from = verify(m) ?: return null
         // For this device, now, and only once.
         if (m.optString("to") != id || !fresh(m.optString("n"), m.optLong("ts"))) return null
@@ -499,11 +502,11 @@ object Nearby {
         val accepted = trusted(from.id) || run {
             val r = Request(UUID.randomUUID().toString(), from, "", null, offers)
             val decision = CompletableDeferred<Boolean>()
-            synchronized(decisions) { decisions[r.id] = decision }
+            locked(decisions) { decisions[r.id] = decision }
             _requests.update { it + r }
             onRequest(r)
             val answer = runBlocking { withTimeoutOrNull(ASK_FOR) { decision.await() } } ?: false
-            synchronized(decisions) { decisions.remove(r.id) }
+            locked(decisions) { decisions.remove(r.id) }
             _requests.update { list -> list.filterNot { it.id == r.id } }
             answer
         }
@@ -557,30 +560,30 @@ object Nearby {
         _requests.update { list -> list.filterNot { it.id == r.id } }
         if (accept && always) trust(r.from, true) else if (accept) remember(r.from)
         if (r.files.isNotEmpty() || r.play) {
-            synchronized(decisions) { decisions[r.id] }?.complete(accept)
+            locked(decisions) { decisions[r.id] }?.complete(accept)
             return
         }
         if (accept) onLink(r.url, r.title, r.from)
     }
 
-    fun trusted(id: String) = synchronized(devices) { devices[id]?.trusted == true }
+    fun trusted(id: String) = locked(devices) { devices[id]?.trusted == true }
 
     fun trust(p: Peer, on: Boolean) {
-        synchronized(devices) { devices[p.id] = (devices[p.id] ?: p.copy(seen = 0, via = emptySet())).copy(trusted = on) }
+        locked(devices) { devices[p.id] = (devices[p.id] ?: p.copy(seen = 0, via = emptySet())).copy(trusted = on) }
         _peers.update { all -> all + (p.id to (all[p.id] ?: p).copy(trusted = on)) }
         save()
     }
 
     /** Forgets a device: it asks again next time and its waiting links are dropped. */
     fun forget(id: String) {
-        synchronized(devices) { devices.remove(id) }
+        locked(devices) { devices.remove(id) }
         _outbox.update { list -> list.filterNot { it.to == id } }
         _peers.update { all -> all[id]?.let { p -> if (p.online) all + (id to p.copy(trusted = false)) else all - id } ?: all }
         save()
     }
 
     private fun remember(p: Peer) {
-        synchronized(devices) {
+        locked(devices) {
             if (p.id in devices) return
             devices[p.id] = p.copy(seen = 0, via = emptySet(), trusted = false)
         }
@@ -607,7 +610,7 @@ object Nearby {
 
     private fun sign(body: JSONObject, nonce: String = nonce()): JSONObject {
         body.put("v", PROTOCOL).put("id", id).put("name", name).put("kind", kind.name).put("key", publicKey)
-            .put("ts", System.currentTimeMillis()).put("n", nonce)
+            .put("ts", nowMs()).put("n", nonce)
         val sig = Signature.getInstance("SHA256withECDSA").run {
             initSign(keys.private)
             update(signed(body))
@@ -616,13 +619,13 @@ object Nearby {
         return body.put("sig", b64(sig))
     }
 
-    private fun JSONObject.bytes() = toString().toByteArray(Charsets.UTF_8)
+    private fun JSONObject.bytes() = toString().encodeToByteArray()
 
     private fun Seal.seal(to: java.security.PublicKey, m: JSONObject) = seal(to, m.bytes())
 
     /** Every field but the signature, sorted, so both sides sign the same bytes whatever their JSON library's order. */
     internal fun signed(m: JSONObject) = m.keys().asSequence().filter { it != "sig" }.sorted()
-        .joinToString("\n") { "$it=${canonical(m.get(it))}" }.toByteArray(Charsets.UTF_8)
+        .joinToString("\n") { "$it=${canonical(m.get(it))}" }.encodeToByteArray()
 
     // A number as it goes over the wire, so both ends sign the same text: 180.0 is sent as 180.
     private fun canonical(v: Any): String = if (v is Number) runCatching { JSONObject.numberToString(v) }.getOrDefault(v.toString()) else v.toString()
@@ -632,7 +635,7 @@ object Nearby {
         val key = unb64(m.optString("key")) ?: return null
         val id = m.optString("id")
         if (idOf(key) != id || id == this.id) return null
-        if (kotlin.math.abs(System.currentTimeMillis() - m.optLong("ts")) > MAX_AGE) return null
+        if (kotlin.math.abs(nowMs() - m.optLong("ts")) > MAX_AGE) return null
         val ok = runCatching {
             Signature.getInstance("SHA256withECDSA").run {
                 initVerify(KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(key)))
@@ -648,8 +651,8 @@ object Nearby {
     /** True the first time a nonce shows up within [MAX_AGE]. */
     private fun fresh(nonce: String, ts: Long): Boolean {
         if (nonce.isEmpty()) return false
-        val now = System.currentTimeMillis()
-        synchronized(nonces) {
+        val now = nowMs()
+        locked(nonces) {
             val it = nonces.entries.iterator()
             while (it.hasNext()) { if (now - it.next().value > 2 * MAX_AGE) it.remove() else break }
             if (nonce in nonces) return false
@@ -666,7 +669,7 @@ object Nearby {
 
     /** The receipt in [reply], when [from] signed it for this device's message [nonce]. */
     private fun receipt(reply: ByteArray, from: String, nonce: String): JSONObject? {
-        val m = runCatching { JSONObject(String(reply, Charsets.UTF_8)) }.getOrNull() ?: return null
+        val m = runCatching { JSONObject((reply).decodeToString()) }.getOrNull() ?: return null
         val signer = verify(m) ?: return null
         if (signer.id != from || m.optString("t") != "ack" || m.optString("to") != id || m.optString("re") != nonce) return null
         return m
@@ -691,7 +694,7 @@ object Nearby {
     private fun load() {
         val root = runCatching { JSONObject(file.read()) }.getOrNull() ?: return
         val list = root.optJSONArray("devices") ?: JSONArray()
-        synchronized(devices) {
+        locked(devices) {
             for (i in 0 until list.length()) {
                 val d = list.optJSONObject(i) ?: continue
                 val kind = runCatching { DeviceKind.valueOf(d.optString("kind")) }.getOrDefault(DeviceKind.Phone)
@@ -709,13 +712,13 @@ object Nearby {
     }
 
     private fun save() {
-        synchronized(devices) { _known.value = devices.values.sortedBy { it.name.lowercase() } }
+        locked(devices) { _known.value = devices.values.sortedBy { it.name.lowercase() } }
         saves.trySend(Unit)
     }
 
     private fun writeNow() {
         val root = JSONObject()
-        synchronized(devices) {
+        locked(devices) {
             val live = _peers.value
             root.put("devices", JSONArray(devices.values.map { k ->
                 val seen = live[k.id]?.seen?.takeIf { it > 0 } ?: k.seen
@@ -730,5 +733,5 @@ object Nearby {
     private fun unb64(s: String) = runCatching { Base64.getDecoder().decode(s) }.getOrNull()
 
     /** 16 hex characters of the key's SHA-256. */
-    fun idOf(key: ByteArray) = MessageDigest.getInstance("SHA-256").digest(key).take(8).joinToString("") { "%02x".format(it) }
+    fun idOf(key: ByteArray) = MessageDigest.getInstance("SHA-256").digest(key).take(8).joinToString("") { hamstrFormat("%02x", it) }
 }

@@ -1,4 +1,6 @@
 package app.hamstr.engine
+import app.hamstr.nowMs
+import app.hamstr.nowNs
 
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -16,8 +18,8 @@ class YoutubeSession(root: File, private val guest: () -> Boolean) {
 
     // Space out bursts from the queue and previews without holding a lock during a transfer.
     private suspend fun pace() = starts.withLock {
-        lastStart?.let { delay(1000L - (System.nanoTime() - it) / 1_000_000L) }
-        lastStart = System.nanoTime()
+        lastStart?.let { delay(1000L - (nowNs() - it) / 1_000_000L) }
+        lastStart = nowNs()
     }
 
     private val dir = File(root, "youtube-session")
@@ -41,7 +43,7 @@ class YoutubeSession(root: File, private val guest: () -> Boolean) {
             if (fields.size != 7 || fields[0].removePrefix(".").lowercase() !in
                 setOf("youtube.com", "www.youtube.com", "music.youtube.com")) return@mapNotNull null
             val expiry = fields[4].ifEmpty { "0" }.toLongOrNull() ?: return@mapNotNull null
-            if (expiry != 0L && expiry <= System.currentTimeMillis() / 1000) return@mapNotNull null
+            if (expiry != 0L && expiry <= nowMs() / 1000) return@mapNotNull null
             if ((fields[1] != if (row.startsWith(".")) "TRUE" else "FALSE") ||
                 fields[3] !in listOf("TRUE", "FALSE") || !fields[2].startsWith("/") ||
                 fields[5].isBlank() || fields[6].isBlank()) return@mapNotNull null

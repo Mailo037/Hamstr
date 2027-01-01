@@ -1,4 +1,5 @@
 package app.hamstr.engine
+import app.hamstr.hamstrFormat
 
 import java.security.KeyFactory
 import java.security.MessageDigest
@@ -49,7 +50,7 @@ object ReleaseKeys {
         return digest.digest().hex()
     }
 
-    private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
+    private fun ByteArray.hex() = joinToString("") { hamstrFormat("%02x", it) }
 }
 
 /** Version numbers as Hamstr and Cheek tag them: 1.10.0 is later than 1.9.2. */

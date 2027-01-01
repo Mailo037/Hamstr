@@ -1,4 +1,5 @@
 package app.hamstr.ui
+import app.hamstr.ioDispatcher
 
 import androidx.compose.runtime.*
 import app.hamstr.data.Prefs
@@ -23,10 +24,10 @@ fun YoutubeSettings(session: YoutubeSession, pick: suspend () -> InputStream?) {
         scope.launch {
             try {
                 failed = false
-                if (remove) withContext(Dispatchers.IO) { session.remove() }
+                if (remove) withContext(ioDispatcher) { session.remove() }
                 else {
                     val stream = pick() ?: return@launch
-                    stream.use { withContext(Dispatchers.IO) { session.save(it) } }
+                    stream.use { withContext(ioDispatcher) { session.save(it) } }
                 }
                 saved = session.present
                 Prefs.edit { it.copy(youtubeGuest = !saved) }

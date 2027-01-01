@@ -15,7 +15,7 @@ import java.net.URI
  */
 internal object LanHttp {
     class Response(val code: Int, val body: ByteArray) {
-        val text get() = String(body, Charsets.UTF_8)
+        val text get() = (body).decodeToString()
     }
 
     fun request(url: String, method: String = "GET", headers: Map<String, String> = emptyMap(), body: ByteArray? = null, timeout: Int = 5000): Response {
@@ -37,7 +37,7 @@ internal object LanHttp {
                 append("\r\n")
             }
             val out = s.getOutputStream()
-            out.write(head.toByteArray(Charsets.ISO_8859_1))
+            out.write(head.encodeToByteArray())
             body?.let(out::write)
             out.flush()
             val input = BufferedInputStream(s.getInputStream())
@@ -73,7 +73,7 @@ internal object LanHttp {
             s.soTimeout = timeout
             val head = "GET $path HTTP/1.1\r\nHost: ${u.host}:$port\r\nConnection: close\r\nUser-Agent: Hamstr/1\r\n\r\n"
             val out = s.getOutputStream()
-            out.write(head.toByteArray(Charsets.ISO_8859_1))
+            out.write(head.encodeToByteArray())
             out.flush()
             val input = BufferedInputStream(s.getInputStream(), 64 * 1024)
             val status = line(input) ?: throw IOException("no answer")

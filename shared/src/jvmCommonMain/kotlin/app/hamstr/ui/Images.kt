@@ -1,4 +1,5 @@
 package app.hamstr.ui
+import app.hamstr.locked
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,16 +41,14 @@ fun rememberImage(url: String?, sizePx: Int = 480): ImageBitmap? {
  */
 private object Thumbs {
     private const val BUDGET = 32L shl 20
-    private val images = LinkedHashMap<String, ImageBitmap>(64, 0.75f, true)
+    private val images = LinkedHashMap<String, ImageBitmap>()
     private var bytes = 0L
 
     private fun weight(image: ImageBitmap) = image.width.toLong() * image.height * 4
 
-    @Synchronized
-    fun get(key: String): ImageBitmap? = images[key]
+    fun get(key: String): ImageBitmap? = locked(this) { images[key] }
 
-    @Synchronized
-    fun put(key: String, image: ImageBitmap) {
+    fun put(key: String, image: ImageBitmap) = locked(this) {
         images.put(key, image)?.let { bytes -= weight(it) }
         bytes += weight(image)
         // The least recently used go first; the one just put stays even when it alone is too big.

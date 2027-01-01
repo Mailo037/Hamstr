@@ -1,4 +1,8 @@
 package app.hamstr.cast
+import java.lang.ProcessBuilder
+import app.hamstr.ioDispatcher
+import app.hamstr.locked
+import app.hamstr.nowMs
 
 import app.hamstr.Log
 import kotlinx.coroutines.CoroutineScope
@@ -13,7 +17,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -26,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object Cast {
     private const val TAG = "Cast"
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     private val _devices = MutableStateFlow<List<CastDevice>>(emptyList())
     /** What answered lately, by name. */
@@ -50,8 +53,7 @@ object Cast {
     private var looking: Job? = null
 
     /** Looks for devices while at least one caller has it on. */
-    @Synchronized
-    fun discover(on: Boolean) {
+    fun discover(on: Boolean) = locked(this) {
         watchers = (watchers + if (on) 1 else -1).coerceAtLeast(0)
         if (watchers > 0 && looking == null) {
             looking = scope.launch {
@@ -61,16 +63,16 @@ object Cast {
                 launch {
                     HamstrCast.devices().collect { list ->
                         val ids = list.map { it.id }.toSet()
-                        seen.keys.removeIf { it.startsWith(HamstrCast.PREFIX) && it !in ids && it != _session.value?.device?.id }
+                        seen.keys.removeAll(seen.keys.filter { it.startsWith(HamstrCast.PREFIX) && it !in ids && it != _session.value?.device?.id }.toSet())
                         list.forEach(::found)
                         publish()
                     }
                 }
                 try {
                     while (isActive) {
-                        val dlna = launch { runInterruptible { runCatching { Dlna.search(5_000, ::found) }.onFailure { Log.d(TAG, "ssdp: ${it.message}") } } }
+                        val dlna = launch { withContext(ioDispatcher) { runCatching { Dlna.search(5_000, ::found) }.onFailure { Log.d(TAG, "ssdp: ${it.message}") } } }
                         val cast = launch {
-                            runInterruptible {
+                            withContext(ioDispatcher) {
                                 runCatching {
                                     Mdns.search(listOf(Chromecast.SERVICE, Mpd.SERVICE, AirPlay.SERVICE), 5_000) { i ->
                                         when (i.service) {
@@ -85,8 +87,8 @@ object Cast {
                         }
                         dlna.join(); cast.join()
                         // Gone a minute: off, or left the network.
-                        val now = System.currentTimeMillis()
-                        seen.entries.removeIf { now - it.value.second > 60_000 && it.key != _session.value?.device?.id && !it.key.startsWith(HamstrCast.PREFIX) }
+                        val now = nowMs()
+                        seen.entries.removeAll(seen.entries.filter { now - it.value.second > 60_000 && it.key != _session.value?.device?.id && !it.key.startsWith(HamstrCast.PREFIX) }.toSet())
                         publish()
                         delay(6_000)
                     }
@@ -107,11 +109,11 @@ object Cast {
         val twin = if (d.protocol == CastProtocol.Hamstr) null
             else seen.values.firstOrNull { (o, _) -> o.host == d.host && o.protocol != d.protocol && o.protocol != CastProtocol.Hamstr }?.first
         if (twin != null && RANK.indexOf(twin.protocol) < RANK.indexOf(d.protocol)) {
-            seen[twin.id] = twin to System.currentTimeMillis()
+            seen[twin.id] = twin to nowMs()
             return
         }
         if (twin != null) seen.remove(twin.id)
-        seen[d.id] = d to System.currentTimeMillis()
+        seen[d.id] = d to nowMs()
         publish()
     }
 
@@ -122,7 +124,7 @@ object Cast {
     }
 
     /** Connects to [device] and makes it the session; what plays here moves over once a player loads it. */
-    suspend fun connect(device: CastDevice): Result<CastSession> = withContext(Dispatchers.IO) {
+    suspend fun connect(device: CastDevice): Result<CastSession> = withContext(ioDispatcher) {
         if (_session.value?.device?.id == device.id) return@withContext Result.success(_session.value!!)
         disconnect()
         val link: CastLink = when (device.protocol) {
@@ -160,8 +162,8 @@ object Cast {
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CastSession internal constructor(val device: CastDevice, private val link: CastLink) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val commands = Dispatchers.IO.limitedParallelism(1)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
+    private val commands = ioDispatcher.limitedParallelism(1)
     private val server = MediaServer()
 
     private val _status = MutableStateFlow(CastStatus(CastStatus.State.Idle))
@@ -177,7 +179,7 @@ class CastSession internal constructor(val device: CastDevice, private val link:
     val preparing: StateFlow<Float?> = _preparing.asStateFlow()
 
     // Commands hold the poll back for a moment, so an old status doesn't undo a fresh tap.
-    @Volatile private var quietUntil = 0L
+    private var quietUntil = 0L
     private val inFlight = java.util.concurrent.atomic.AtomicInteger()
     // The newest command of each kind; an older one that hasn't gone out yet is dropped.
     private val newest = ConcurrentHashMap<Kind, Long>()
@@ -190,8 +192,8 @@ class CastSession internal constructor(val device: CastDevice, private val link:
             var failures = 0
             while (isActive) {
                 delay(if (_status.value.state == CastStatus.State.Playing || _status.value.state == CastStatus.State.Loading) 1_000 else 2_000)
-                if (_media.value == null || inFlight.get() > 0 || System.currentTimeMillis() < quietUntil) continue
-                val asked = System.currentTimeMillis()
+                if (_media.value == null || inFlight.get() > 0 || nowMs() < quietUntil) continue
+                val asked = nowMs()
                 runCatching { link.status() }
                     .onSuccess { s ->
                         failures = 0
@@ -244,14 +246,14 @@ class CastSession internal constructor(val device: CastDevice, private val link:
         _status.value = now.copy(
             state = state ?: now.state,
             position = at ?: now.positionNow(),
-            at = System.currentTimeMillis(),
+            at = nowMs(),
         )
         val id = counter.incrementAndGet()
         newest[kind] = id
         // A new song makes waiting seeks and play-pauses meaningless.
         if (kind == Kind.Load) { newest[Kind.Seek] = id; newest[Kind.Play] = id }
         inFlight.incrementAndGet()
-        quietUntil = System.currentTimeMillis() + 1_500
+        quietUntil = nowMs() + 1_500
         scope.launch(commands) {
             try {
                 if (newest[kind] != id) return@launch
@@ -260,7 +262,7 @@ class CastSession internal constructor(val device: CastDevice, private val link:
                     .onFailure { e -> Log.w("Cast", "command on ${device.name}", e); _error.value = e }
             } finally {
                 inFlight.decrementAndGet()
-                quietUntil = System.currentTimeMillis() + 800
+                quietUntil = nowMs() + 800
             }
         }
     }

@@ -1,4 +1,5 @@
 package app.hamstr.cast
+import app.hamstr.nowMs
 
 import java.io.File
 
@@ -48,12 +49,12 @@ data class CastStatus(
     val duration: Double = 0.0,
     /** 0..1, or null when the device doesn't say. */
     val volume: Float? = null,
-    val at: Long = System.currentTimeMillis(),
+    val at: Long = nowMs(),
 ) {
     enum class State { Idle, Loading, Playing, Paused, Finished, Failed }
 
     /** The position now, counting on from the last report while it plays. */
-    fun positionNow(now: Long = System.currentTimeMillis()): Double =
+    fun positionNow(now: Long = nowMs()): Double =
         if (state == State.Playing) (position + (now - at) / 1000.0).let { if (duration > 0) it.coerceAtMost(duration) else it } else position
 }
 

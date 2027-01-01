@@ -1,4 +1,6 @@
 package app.hamstr.ui
+import app.hamstr.hamstrFormat
+import app.hamstr.nowMs
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -1231,11 +1233,11 @@ private fun speedLine(progress: Float, slow: Boolean = false): String {
 /** Who, how big and how long ago, for a made-up finished download. */
 @Composable
 private fun doneLine(by: String, bytes: Long, hoursAgo: Int): String =
-    listOf(by, formatBytes(bytes), ago(System.currentTimeMillis() - hoursAgo * 3_600_000L - 30_000L))
+    listOf(by, formatBytes(bytes), ago(nowMs() - hoursAgo * 3_600_000L - 30_000L))
         .filter { it.isNotEmpty() }.joinToString(" · ")
 
 /** 1:23 for a number of seconds. */
-private fun clock(sec: Int) = "%d:%02d".format(sec / 60, sec % 60)
+private fun clock(sec: Int) = hamstrFormat("%d:%02d", sec / 60, sec % 60)
 
 /**
  * A made-up video frame in Hamstr's look, like the demo's posters: a tinted sky, a glow and

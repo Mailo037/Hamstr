@@ -1,4 +1,6 @@
 package app.hamstr.data
+import app.hamstr.locked
+import app.hamstr.nowNs
 
 import java.util.concurrent.ConcurrentHashMap
 
@@ -7,7 +9,7 @@ import java.util.concurrent.ConcurrentHashMap
  * stage's progress), on a monotonic clock: a system clock set back doesn't hold anything still.
  * [reset] lets the next one through at once, e.g. the first progress of a new stage.
  */
-class Throttle(private val intervalMs: Long, private val clock: () -> Long = { System.nanoTime() / 1_000_000 }) {
+class Throttle(private val intervalMs: Long, private val clock: () -> Long = { nowNs() / 1_000_000 }) {
     private val last = ConcurrentHashMap<String, Long>()
 
     /** Whether [key] may go now; two threads asking at once can't both get through. */
@@ -35,8 +37,7 @@ class Latest<K> {
     private var delivered: Any? = NOTHING
 
     /** Hands [key] to [deliver] unless it was the last one delivered; true when [deliver] ran. */
-    @Synchronized
-    fun send(key: K, deliver: () -> Boolean): Boolean {
+    fun send(key: K, deliver: () -> Boolean): Boolean  = locked(this) {
         if (delivered == key) return false
         delivered = NOTHING
         if (deliver()) delivered = key
@@ -44,8 +45,7 @@ class Latest<K> {
     }
 
     /** What was delivered is gone (the notification was removed): the next send goes through. */
-    @Synchronized
-    fun forget() {
+    fun forget() = locked(this) {
         delivered = NOTHING
     }
 

@@ -1,4 +1,7 @@
 package app.hamstr.cast
+import app.hamstr.ioDispatcher
+import app.hamstr.hamstrFormat
+import app.hamstr.nowMs
 
 import app.hamstr.Log
 import kotlinx.coroutines.Dispatchers
@@ -33,21 +36,21 @@ object Dlna {
             socket.timeToLive = 2
             socket.soTimeout = 400
             val ask = { target: String ->
-                val msg = "M-SEARCH * HTTP/1.1\r\nHOST: $GROUP:$PORT\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: $target\r\nUSER-AGENT: Hamstr UPnP/1.0\r\n\r\n".toByteArray()
+                val msg = "M-SEARCH * HTTP/1.1\r\nHOST: $GROUP:$PORT\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: $target\r\nUSER-AGENT: Hamstr UPnP/1.0\r\n\r\n".encodeToByteArray()
                 runCatching { socket.send(DatagramPacket(msg, msg.size, InetSocketAddress(GROUP, PORT))) }
             }
-            val end = System.currentTimeMillis() + millis
+            val end = nowMs() + millis
             var asked = 0L
             val buf = ByteArray(4096)
-            while (System.currentTimeMillis() < end) {
+            while (nowMs() < end) {
                 // Asked a few times: one datagram on Wi-Fi gets lost easily.
-                if (System.currentTimeMillis() - asked > 1500) {
+                if (nowMs() - asked > 1500) {
                     ask(AV); ask("urn:schemas-upnp-org:device:MediaRenderer:1")
-                    asked = System.currentTimeMillis()
+                    asked = nowMs()
                 }
                 val packet = DatagramPacket(buf, buf.size)
                 try { socket.receive(packet) } catch (_: SocketTimeoutException) { continue }
-                val text = String(packet.data, 0, packet.length, Charsets.UTF_8)
+                val text = (packet.data).decodeToString(0, (0)+(packet.length))
                 val location = header(text, "location") ?: continue
                 if (!seen.add(location)) continue
                 runCatching { describe(location) }
@@ -92,7 +95,7 @@ object Dlna {
             }
             if (transport == null) continue
             val url = URI(location)
-            val name = text(dev, "friendlyName")?.trim().orEmpty().ifEmpty { url.host }
+            val name = text(dev, "friendlyName")?.trim().orEmpty().ifEmpty { url.host ?: "" }
             val maker = text(dev, "manufacturer")?.trim()
             val model = text(dev, "modelName")?.trim()
             val audioOnly = listOf(name, model, maker).any { s -> s != null && AUDIO.any { s.contains(it, ignoreCase = true) } }
@@ -100,7 +103,7 @@ object Dlna {
                 id = text(dev, "UDN")?.trim()?.ifEmpty { null } ?: location,
                 name = name,
                 protocol = CastProtocol.Dlna,
-                host = url.host,
+                host = url.host ?: "",
                 port = if (url.port > 0) url.port else 80,
                 model = listOfNotNull(maker, model).joinToString(" ").ifEmpty { null }?.take(60),
                 video = !audioOnly,
@@ -116,7 +119,7 @@ object Dlna {
 
     private fun text(e: Element, tag: String): String? {
         val list = e.getElementsByTagName(tag)
-        return if (list.length > 0) list.item(0).textContent else null
+        return if (list.length > 0) list.item(0)?.textContent else null
     }
 
     private fun resolve(base: String, path: String): String = URI(base).resolve(path.trim()).toString()
@@ -174,8 +177,8 @@ object Dlna {
 
         override suspend fun status(): CastStatus = kotlinx.coroutines.coroutineScope {
             // Both questions at once; the volume only every few polls, it rarely changes.
-            val stateAsk = async(Dispatchers.IO) { transportState() }
-            val infoAsk = async(Dispatchers.IO) { soap(device.transport!!, AV, "GetPositionInfo", "<InstanceID>0</InstanceID>") }
+            val stateAsk = async(ioDispatcher) { transportState() }
+            val infoAsk = async(ioDispatcher) { soap(device.transport!!, AV, "GetPositionInfo", "<InstanceID>0</InstanceID>") }
             val rc = device.rendering
             if (rc != null && polls++ % 4 == 0) {
                 volume = runCatching { tag(soap(rc, RC, "GetVolume", "<InstanceID>0</InstanceID><Channel>Master</Channel>"), "CurrentVolume")?.toFloatOrNull()?.div(100f) }.getOrNull() ?: volume
@@ -222,12 +225,12 @@ object Dlna {
         }
     }
 
-    private suspend fun soap(control: String, service: String, action: String, args: String): String = withContext(Dispatchers.IO) {
+    private suspend fun soap(control: String, service: String, action: String, args: String): String = withContext(ioDispatcher) {
         val body = """<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:$action xmlns:u="$service">$args</u:$action></s:Body></s:Envelope>"""
         val r = LanHttp.request(
             control, "POST",
             mapOf("Content-Type" to "text/xml; charset=\"utf-8\"", "SOAPACTION" to "\"$service#$action\""),
-            body.toByteArray(Charsets.UTF_8), timeout = 6000,
+            body.encodeToByteArray(), timeout = 6000,
         )
         if (r.code !in 200..299) throw java.io.IOException("$action: HTTP ${r.code} ${tag(r.text, "errorDescription").orEmpty()}")
         r.text
@@ -240,7 +243,7 @@ object Dlna {
 
     internal fun clock(seconds: Double): String {
         val s = seconds.toLong().coerceAtLeast(0)
-        return "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60)
+        return hamstrFormat("%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
     }
 
     /** "0:03:25", "00:03:25.120" or "NOT_IMPLEMENTED" in seconds. */

@@ -1,4 +1,7 @@
 package app.hamstr.cast
+import java.lang.Thread
+import app.hamstr.locked
+import app.hamstr.hamstrFormat
 
 import app.hamstr.Log
 import java.io.BufferedInputStream
@@ -28,8 +31,7 @@ class MediaServer {
 
     val port: Int get() = server?.localPort ?: 0
 
-    @Synchronized
-    fun start() {
+    fun start() = locked(this) {
         if (server != null) return
         val s = ServerSocket()
         s.reuseAddress = true
@@ -43,8 +45,7 @@ class MediaServer {
         }
     }
 
-    @Synchronized
-    fun stop() {
+    fun stop() = locked(this) {
         runCatching { server?.close() }
         server = null
         files.clear()
@@ -53,7 +54,7 @@ class MediaServer {
     /** A link [to] can open for [file], served as [mime]; null when the server isn't running. */
     fun share(file: File, mime: String, to: String): String? {
         start()
-        val token = ByteArray(18).also(random::nextBytes).joinToString("") { "%02x".format(it) }
+        val token = ByteArray(18).also(random::nextBytes).joinToString("") { hamstrFormat("%02x", it) }
         files[token] = file to mime
         val host = localAddressFor(to) ?: return null
         val name = URLEncoder.encode(file.name, "UTF-8").replace("+", "%20")
@@ -115,7 +116,7 @@ class MediaServer {
             headers.forEach { (k, v) -> append(k).append(": ").append(v).append("\r\n") }
             append("Connection: close\r\n\r\n")
         }
-        out.write(text.toByteArray(Charsets.ISO_8859_1))
+        out.write(text.encodeToByteArray())
         out.flush()
     }
 

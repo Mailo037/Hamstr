@@ -1,4 +1,8 @@
 package app.hamstr.data
+import java.lang.Thread
+import app.hamstr.ioDispatcher
+import app.hamstr.locked
+import app.hamstr.nowMs
 
 import app.hamstr.Log
 import kotlinx.coroutines.CoroutineScope
@@ -78,7 +82,7 @@ data class DownloadTask(
     val contentUri: String? = null,
     val sizeBytes: Long = 0,
     val error: String? = null,
-    val createdAt: Long = System.currentTimeMillis(),
+    val createdAt: Long = nowMs(),
     val finishedAt: Long = 0,
     // Files that arrived together (a playlist, a batch of imports) share a group.
     val group: String? = null,
@@ -141,10 +145,10 @@ fun collapseVersions(done: List<DownloadTask>): List<Pair<DownloadTask, List<Dow
 object DownloadStore {
     private val _tasks = MutableStateFlow<List<DownloadTask>>(emptyList())
     val tasks: StateFlow<List<DownloadTask>> = _tasks.asStateFlow()
-    @Volatile private var file: File? = null
+    private var file: File? = null
     private var worker: Job? = null
     private val saves = Channel<Unit>(Channel.CONFLATED)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     // The history being read ahead of [init] (see [preload]), with the file it reads.
     private var reading: Pair<File, java.util.concurrent.FutureTask<Pair<String?, Read?>>>? = null
@@ -158,8 +162,7 @@ object DownloadStore {
      * Starts reading [dir]'s history on its own thread, so the rest of startup (settings, playlists)
      * reads its files meanwhile; [init] then takes what it read instead of reading it again.
      */
-    @Synchronized
-    fun preload(dir: File) {
+    fun preload(dir: File) = locked(this) {
         if (file != null || reading != null) return
         val target = File(dir, "downloads.json")
         val task = java.util.concurrent.FutureTask { load(target) }
@@ -167,8 +170,7 @@ object DownloadStore {
         Thread(task, "hamstr-history").apply { isDaemon = true }.start()
     }
 
-    @Synchronized
-    fun init(dir: File) {
+    fun init(dir: File) = locked(this) {
         if (file != null) return
         val target = File(dir, "downloads.json")
         file = target
@@ -179,7 +181,7 @@ object DownloadStore {
         // Whatever can't be read (a newer version's entry, a damaged file) is kept aside before
         // the next save writes the list without it.
         if (text != null && (read == null || read.skipped > 0)) {
-            runCatching { File(dir, "downloads.unreadable-${System.currentTimeMillis()}.json").writeText(text) }
+            runCatching { File(dir, "downloads.unreadable-${nowMs()}.json").writeText(text) }
                 .onFailure { Log.e("HamstrStore", "Could not keep the unreadable download history", it) }
             Log.w("HamstrStore", "Kept ${read?.skipped ?: "all"} unreadable downloads aside")
         }
@@ -222,7 +224,7 @@ object DownloadStore {
     )
 
     // The last list's summary: a tick leaves the list as it is, so it doesn't scan the history again.
-    @Volatile private var summarized: Pair<List<DownloadTask>, Summary>? = null
+    private var summarized: Pair<List<DownloadTask>, Summary>? = null
 
     /** [Summary] of the list now, worked out once per list. */
     fun summary(): Summary {
@@ -250,8 +252,7 @@ object DownloadStore {
      * speed, time left or stage progress, which go to [live] only. Anything else it changes (the
      * first bytes end "Resolving") goes on the list like an [update]. Not running: nothing happens.
      */
-    @Synchronized
-    fun tick(id: String, block: (DownloadTask) -> DownloadTask) {
+    fun tick(id: String, block: (DownloadTask) -> DownloadTask) = locked(this) {
         val now = get(id) ?: return
         if (now.status != Status.Running) return
         val next = block(now)
@@ -272,12 +273,12 @@ object DownloadStore {
     /** Where each id is in one list. Progress ticks only replace entries in place, so it carries over to the next list. */
     private class Index(val list: List<DownloadTask>, val at: Map<String, Int>)
 
-    @Volatile private var index: Index? = null
+    private var index: Index? = null
 
     /** [id]'s place in [list], from the index (made once per new order of the list) instead of a search. */
     private fun indexOf(list: List<DownloadTask>, id: String): Int {
         val known = index?.takeIf { it.list === list }
-            ?: Index(list, HashMap<String, Int>(list.size * 2).also { m -> list.forEachIndexed { i, t -> m.putIfAbsent(t.id, i) } }).also { index = it }
+            ?: Index(list, HashMap<String, Int>(list.size * 2).also { m -> list.forEachIndexed { i, t -> if (t.id !in m) m[t.id] = i } }).also { index = it }
         return known.at[id] ?: -1
     }
 
@@ -292,8 +293,7 @@ object DownloadStore {
      * Adds several entries in one step, each in front of the one before as [add] would put them:
      * a playlist of a hundred videos copies the list once instead of a hundred times.
      */
-    @Synchronized
-    fun addAll(tasks: List<DownloadTask>) {
+    fun addAll(tasks: List<DownloadTask>) = locked(this) {
         if (tasks.isEmpty()) return
         // A new entry made from another (a playlist's next file, a song from a video) has its own file.
         val fresh = tasks.asReversed().map { it.unhashed() }
@@ -306,8 +306,7 @@ object DownloadStore {
      * e.g. progress for a download that was paused meanwhile), the list isn't copied and no save
      * is asked for.
      */
-    @Synchronized
-    fun update(id: String, persist: Boolean = true, block: (DownloadTask) -> DownloadTask) {
+    fun update(id: String, persist: Boolean = true, block: (DownloadTask) -> DownloadTask) = locked(this) {
         var changed = false
         _tasks.update { list ->
             changed = false
@@ -330,8 +329,7 @@ object DownloadStore {
      * queue's jobs, taken under the lock it starts downloads with: a job that ends meanwhile is
      * still stopped (which pauses it), and none starts in between to slip past the Pause.
      */
-    @Synchronized
-    fun pauseWaiting(ids: Set<String>, busy: Set<String>): List<String> {
+    fun pauseWaiting(ids: Set<String>, busy: Set<String>): List<String>  = locked(this) {
         updateAll(which = { it.id in ids && it.status == Status.Queued && it.id !in busy }) {
             it.copy(status = Status.Paused, speed = "", etaSec = -1, stage = null, retryAt = 0)
         }
@@ -343,8 +341,7 @@ object DownloadStore {
      * save, where a loop of [update]s would copy the list, redraw and write once per entry.
      * Returns how many entries changed.
      */
-    @Synchronized
-    fun updateAll(persist: Boolean = true, which: (DownloadTask) -> Boolean, block: (DownloadTask) -> DownloadTask): Int {
+    fun updateAll(persist: Boolean = true, which: (DownloadTask) -> Boolean, block: (DownloadTask) -> DownloadTask): Int  = locked(this) {
         var changed = 0
         val ids = ArrayList<String>()
         _tasks.update { list ->
@@ -374,16 +371,14 @@ object DownloadStore {
 
     private fun DownloadTask.unhashed() = if (sha256 == null) this else copy(sha256 = null, hashedSize = 0, hashedModified = 0)
 
-    @Synchronized
-    fun remove(id: String) {
+    fun remove(id: String) = locked(this) {
         _tasks.update { list -> list.filterNot { it.id == id } }
         settled(listOf(id))
         save()
     }
 
     /** Takes entries off the list and returns them with their places, for [restore]. */
-    @Synchronized
-    fun removeAll(ids: Set<String>): List<IndexedValue<DownloadTask>> {
+    fun removeAll(ids: Set<String>): List<IndexedValue<DownloadTask>>  = locked(this) {
         var removed = emptyList<IndexedValue<DownloadTask>>()
         _tasks.update { list ->
             removed = list.withIndex().filter { it.value.id in ids }
@@ -395,8 +390,7 @@ object DownloadStore {
     }
 
     /** Puts entries from [removeAll] back where they were (Undo). */
-    @Synchronized
-    fun restore(removed: List<IndexedValue<DownloadTask>>) {
+    fun restore(removed: List<IndexedValue<DownloadTask>>) = locked(this) {
         _tasks.update { list ->
             val out = list.toMutableList()
             removed.sortedBy { it.index }.forEach { (i, t) -> if (out.none { it.id == t.id }) out.add(i.coerceAtMost(out.size), t) }
@@ -411,8 +405,7 @@ object DownloadStore {
     }
 
     /** Deleting a physical file also removes duplicate entries that reference it. */
-    @Synchronized
-    fun removeFile(file: File) {
+    fun removeFile(file: File) = locked(this) {
         val path = file.absoluteFile.normalize()
         val gone = ArrayList<String>()
         _tasks.update { list ->
@@ -432,8 +425,7 @@ object DownloadStore {
     }
 
     /** Swaps the whole list at once; the debug build's demo mode uses it to stage and restore data. */
-    @Synchronized
-    fun replace(tasks: List<DownloadTask>) {
+    fun replace(tasks: List<DownloadTask>) = locked(this) {
         _tasks.value = tasks
         _live.value = emptyMap()
         save()
@@ -441,8 +433,7 @@ object DownloadStore {
 
     /** [tasks] the way downloads.json keeps them, for a backup; [decode] reads it back. */
     /** The list with every running download's latest progress, as one consistent copy (for saving and backups). */
-    @Synchronized
-    fun snapshot(): List<DownloadTask> {
+    fun snapshot(): List<DownloadTask>  = locked(this) {
         val list = _tasks.value
         val live = _live.value
         return if (live.isEmpty()) list else list.map { current(it, live) }
@@ -454,8 +445,7 @@ object DownloadStore {
      * Adds entries from a backup that aren't on the list yet, after the ones that are. Nothing
      * starts downloading by itself: what was waiting or running there waits here, paused.
      */
-    @Synchronized
-    fun merge(incoming: List<DownloadTask>): Int {
+    fun merge(incoming: List<DownloadTask>): Int  = locked(this) {
         var added = 0
         _tasks.update { list ->
             val known = list.mapTo(HashSet()) { it.id }
@@ -480,7 +470,7 @@ object DownloadStore {
 
     /** Stops saving and forgets the file, so a test can [init] the list from a folder of its own. */
     internal fun close() {
-        val running = synchronized(this) {
+        val running = locked(this) {
             worker.also {
                 worker = null
                 file = null

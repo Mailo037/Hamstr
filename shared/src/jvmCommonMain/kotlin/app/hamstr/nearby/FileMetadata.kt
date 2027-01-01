@@ -83,12 +83,12 @@ internal object FileAttachment {
             // Best effort: an unavailable/oversized cover must not prevent sharing the media.
             runCatching { cover(task.thumbnail) }.getOrNull()?.let { data.put("cover", Base64.getEncoder().encodeToString(it)) }
         }
-        return data.toString().toByteArray(Charsets.UTF_8).also { require(it.size <= MAX_BYTES) }
+        return data.toString().encodeToByteArray().also { require(it.size <= MAX_BYTES) }
     }
 
     fun decode(bytes: ByteArray, file: ReceivedFile, dir: File): ReceivedFile {
         require(bytes.size <= MAX_BYTES)
-        val data = JSONObject(String(bytes, Charsets.UTF_8))
+        val data = JSONObject((bytes).decodeToString())
         val art = data.optString("cover").takeIf { it.isNotEmpty() }?.let {
             Base64.getDecoder().decode(it).also { bytes -> require(bytes.isNotEmpty() && bytes.size <= MAX_COVER) }
         }

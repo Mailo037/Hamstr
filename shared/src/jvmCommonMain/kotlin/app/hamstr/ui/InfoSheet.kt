@@ -1,4 +1,5 @@
 package app.hamstr.ui
+import app.hamstr.ioDispatcher
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,14 +69,14 @@ fun InfoSheet(
     val task = tasks.firstOrNull { it.id == entry.id } ?: entry
     val file = task.filePath?.let(::File)?.takeIf { it.isFile }
     var fromFile by remember(task.id) { mutableStateOf<List<Pair<StringResource, String>>>(emptyList()) }
-    LaunchedEffect(task.id) { if (file != null) fromFile = withContext(Dispatchers.IO) { readFile(file) } }
+    LaunchedEffect(task.id) { if (file != null) fromFile = withContext(ioDispatcher) { readFile(file) } }
     // Hashed again on every look, so the answer is about the file as it is now.
     var check by remember(task.id) { mutableStateOf(Check.Checking) }
     LaunchedEffect(task.id, task.sha256) {
         val saved = task.sha256 ?: return@LaunchedEffect
         if (file == null) return@LaunchedEffect
         check = Check.Checking
-        val now = withContext(Dispatchers.IO) { FileChecks.sha256(file) } ?: return@LaunchedEffect
+        val now = withContext(ioDispatcher) { FileChecks.sha256(file) } ?: return@LaunchedEffect
         check = if (now == saved) Check.Unchanged else Check.Changed
         // The lists find out too, without waiting for the next return to the app.
         if ((check == Check.Changed) != (task.id in FileChecks.changed.value)) FileChecks.refresh()

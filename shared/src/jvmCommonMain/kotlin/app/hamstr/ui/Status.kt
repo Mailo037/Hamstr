@@ -1,4 +1,5 @@
 package app.hamstr.ui
+import app.hamstr.nowMs
 
 import androidx.compose.runtime.Composable
 import app.hamstr.data.DownloadTask
@@ -33,7 +34,7 @@ fun etaLeft(sec: Long): String = eta(sec).let { if (it.isEmpty()) it else string
  * What a download is doing right now, when it's more than fetching bytes: the string and
  * its argument, so the screens and Android's notification say the same.
  */
-fun stageString(t: DownloadTask, now: Long = System.currentTimeMillis()): Pair<StringResource, Any?>? = when (t.stage) {
+fun stageString(t: DownloadTask, now: Long = nowMs()): Pair<StringResource, Any?>? = when (t.stage) {
     null -> null
     Stage.Resolving -> Res.string.stage_resolving to null
     Stage.Merging -> Res.string.stage_merging to null
@@ -52,7 +53,7 @@ fun stageString(t: DownloadTask, now: Long = System.currentTimeMillis()): Pair<S
 }
 
 @Composable
-fun stageText(t: DownloadTask, now: Long = System.currentTimeMillis()): String? =
+fun stageText(t: DownloadTask, now: Long = nowMs()): String? =
     stageString(t, now)?.let { (res, arg) -> if (arg == null) stringResource(res) else stringResource(res, arg) }
         // How far ffmpeg is, when the engine says: "Merging video and audio · 42 %".
         ?.let { text -> if (t.stageProgress >= 0f && t.stage?.waiting == false) text.removeSuffix(" …") + " · ${(t.stageProgress * 100).toInt()} %" else text }
@@ -75,7 +76,7 @@ fun statusLine(t: DownloadTask, versions: List<DownloadTask> = listOf(t)): Strin
 @Composable
 fun ago(ts: Long): String {
     if (ts <= 0) return ""
-    val m = (System.currentTimeMillis() - ts) / 60_000
+    val m = (nowMs() - ts) / 60_000
     return when {
         m < 1 -> stringResource(Res.string.ago_now)
         m < 60 -> stringResource(Res.string.ago_minutes, m)

@@ -1,4 +1,5 @@
 package app.hamstr.ui
+import app.hamstr.nowMs
 
 import app.hamstr.ui.components.rememberAmbientClock
 import kotlin.math.PI
@@ -701,10 +702,10 @@ private fun cancelSwipe(t: DownloadTask, onHide: (List<DownloadTask>) -> Unit): 
 /** Ticks once a second while a retry counts down, so its "in 12 s" stays true. */
 @Composable
 private fun rememberStageText(t: DownloadTask): String? {
-    val now by produceState(System.currentTimeMillis(), t.stage, t.retryAt) {
+    val now by produceState(nowMs(), t.stage, t.retryAt) {
         while (t.stage == Stage.Retrying) {
             delay(1_000)
-            value = System.currentTimeMillis()
+            value = nowMs()
         }
     }
     return stageText(t, now)
@@ -768,7 +769,7 @@ fun TaskRow(
     val played by NowPlaying.played.collectAsState()
     val newest = versions.maxOf { it.finishedAt }
     val fresh = t.status == Status.Done && !gone && resume == null && !now &&
-        versions.none { it.id in played } && System.currentTimeMillis() - newest < FRESH_MS
+        versions.none { it.id in played } && nowMs() - newest < FRESH_MS
     Row(
         Modifier
             .fillMaxWidth()
@@ -901,7 +902,7 @@ private const val FRESH_MS = 24 * 3_600_000L
 @Composable
 private fun DoneCheck(finishedAt: Long) {
     val reduce = LocalReduceMotion.current
-    val arriving = remember { !reduce && System.currentTimeMillis() - finishedAt < 3_000 }
+    val arriving = remember { !reduce && nowMs() - finishedAt < 3_000 }
     val pop = remember { Animatable(if (arriving) 0f else 1f) }
     if (arriving) LaunchedEffect(Unit) { pop.animateTo(1f, Specs.pop()) }
     Box(Modifier.size(34.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value; rotationZ = (1f - pop.value) * -40f }, contentAlignment = Alignment.Center) {

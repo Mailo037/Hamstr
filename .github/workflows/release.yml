@@ -3,7 +3,9 @@ name: Release
 # Push a tag like v0.2.0 and this builds signed APKs (one per ABI plus a universal one)
 # and publishes them as a GitHub release. Hamstr's in-app updater installs from there.
 # The desktop app is built on each system and added to it: a setup .exe and a portable .zip
-# for Windows, a .dmg for macOS, a .deb for Linux. SHA256SUMS.txt then covers every file.
+# for Windows, a .dmg for macOS, a .deb for Linux. The iPhone app is an unsigned .ipa
+# that AltStore, SideStore and Sideloadly sign on the user's device. SHA256SUMS.txt
+# then covers every file.
 #
 # Without a terminal: Actions › Release › Run workflow on main, with the version (0.9.0). That
 # run checks the version, builds, and makes the tag itself just before it publishes.
@@ -181,9 +183,45 @@ jobs:
           ls -la dist
           gh release upload "$TAG" dist/*
 
-  # One checksum file for the whole release: the APKs' plus every desktop file.
+  # Unsigned IPA: users sideload it and sign it with their own Apple ID.
+  ios:
+    needs: release
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # The shared module still configures its Android target.
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platforms;android-37.0"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: XcodeGen
+        run: brew install xcodegen
+
+      - name: Build IPA
+        run: |
+          VERSION="${TAG#v}"
+          HAMSTR_VERSION="$VERSION" tools/build_ios.sh
+          mkdir dist
+          HAMSTR_VERSION="$VERSION" tools/package_ipa.sh "dist/Hamstr-$VERSION-ios.ipa"
+          ls -la dist
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/*
+
+  # One checksum file for the whole release: the APKs, every desktop file and the IPA.
   checksums:
-    needs: [release, desktop]
+    needs: [release, desktop, ios]
     if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20

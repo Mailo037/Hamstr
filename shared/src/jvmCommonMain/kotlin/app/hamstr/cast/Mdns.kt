@@ -1,4 +1,5 @@
 package app.hamstr.cast
+import app.hamstr.nowMs
 
 import java.io.ByteArrayOutputStream
 import java.net.DatagramPacket
@@ -32,18 +33,18 @@ object Mdns {
             val query = query(services)
             val seen = HashSet<String>()
             val records = Records(services)
-            val end = System.currentTimeMillis() + millis
+            val end = nowMs() + millis
             var asked = 0L
             val buf = ByteArray(9000)
-            while (System.currentTimeMillis() < end) {
-                if (System.currentTimeMillis() - asked > 1500) {
+            while (nowMs() < end) {
+                if (nowMs() - asked > 1500) {
                     runCatching { s.send(DatagramPacket(query, query.size, InetSocketAddress(GROUP, PORT))) }
-                    asked = System.currentTimeMillis()
+                    asked = nowMs()
                 }
                 val packet = DatagramPacket(buf, buf.size)
                 try { s.receive(packet) } catch (_: SocketTimeoutException) { continue }
                 runCatching { records.read(packet.data.copyOf(packet.length)) }
-                for (i in records.instances(packet.address.hostAddress)) if (seen.add(i.service + "/" + i.name)) found(i)
+                for (i in records.instances(packet.address!!.hostAddress)) if (seen.add(i.service + "/" + i.name)) found(i)
             }
         }
     }
@@ -53,7 +54,7 @@ object Mdns {
         val out = ByteArrayOutputStream()
         out.write(byteArrayOf(0, 0, 0, 0, 0, services.size.toByte(), 0, 0, 0, 0, 0, 0))
         for (service in services) {
-            service.split('.').forEach { label -> out.write(label.length); out.write(label.toByteArray()) }
+            service.split('.').forEach { label -> out.write(label.length); out.write(label.encodeToByteArray()) }
             out.write(0)
             out.write(byteArrayOf(0, 12, 0x80.toByte(), 1))
         }
@@ -85,7 +86,7 @@ object Mdns {
                         while (i < data + len) {
                             val n = msg[i].toInt() and 0xFF
                             if (n > 0) {
-                                val entry = String(msg, i + 1, n, Charsets.UTF_8)
+                                val entry = (msg).decodeToString(i + 1, (i + 1)+(n))
                                 map[entry.substringBefore('=').lowercase()] = entry.substringAfter('=', "")
                             }
                             i += n + 1
@@ -123,7 +124,7 @@ object Mdns {
                         i = ((len and 0x3F) shl 8) or (b[i + 1].toInt() and 0xFF)
                         if (++jumps > 20) break
                     }
-                    else -> { labels += String(b, i + 1, len, Charsets.UTF_8); i += len + 1 }
+                    else -> { labels += (b).decodeToString(i + 1, (i + 1)+(len)); i += len + 1 }
                 }
             }
             return labels.joinToString(".") to end

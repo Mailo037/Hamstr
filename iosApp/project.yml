@@ -1,0 +1,100 @@
+name: Hamstr
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    PRODUCT_BUNDLE_IDENTIFIER: app.hamstr.ios
+    MARKETING_VERSION: "0.12.1"
+    CURRENT_PROJECT_VERSION: "1301"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    INFOPLIST_FILE: iosApp/Info.plist
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+    ENABLE_BITCODE: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    CLANG_ENABLE_MODULES: YES
+    SWIFT_VERSION: "5.0"
+    LD_RUNPATH_SEARCH_PATHS:
+      - $(inherited)
+      - "@executable_path/Frameworks"
+    FRAMEWORK_SEARCH_PATHS:
+      - $(inherited)
+      - $(SRCROOT)/Frameworks
+    "FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]":
+      - $(inherited)
+      - $(SRCROOT)/../shared/build/bin/iosSimulatorArm64/debugFramework
+      - $(SRCROOT)/../shared/build/bin/iosSimulatorArm64/releaseFramework
+      - $(SRCROOT)/Frameworks/Python.xcframework/ios-arm64_x86_64-simulator
+    "FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]":
+      - $(inherited)
+      - $(SRCROOT)/../shared/build/bin/iosArm64/releaseFramework
+      - $(SRCROOT)/Frameworks/Python.xcframework/ios-arm64
+    HEADER_SEARCH_PATHS:
+      - $(inherited)
+      - $(SRCROOT)
+    "HEADER_SEARCH_PATHS[sdk=iphonesimulator*]":
+      - $(inherited)
+      - $(SRCROOT)/Frameworks/Python.xcframework/ios-arm64_x86_64-simulator/include
+    "HEADER_SEARCH_PATHS[sdk=iphoneos*]":
+      - $(inherited)
+      - $(SRCROOT)/Frameworks/Python.xcframework/ios-arm64/include
+    SWIFT_OBJC_BRIDGING_HEADER: iosApp/Hamstr-Bridging-Header.h
+    OTHER_LDFLAGS:
+      - $(inherited)
+      - -framework
+      - Python
+      - -framework
+      - Shared
+targets:
+  Hamstr:
+    type: application
+    platform: iOS
+    sources:
+      - iosApp
+    settings:
+      base:
+        PRODUCT_NAME: Hamstr
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: iosApp/Info.plist
+      properties:
+        CFBundleDisplayName: Hamstr
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        CADisableMinimumFrameDurationOnPhone: true
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UIBackgroundModes: [audio]
+        NSLocalNetworkUsageDescription: Hamstr finds your other devices nearby and sends them links and files.
+        NSBluetoothAlwaysUsageDescription: Hamstr finds your other devices nearby and sends them links and files.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        CFBundleURLTypes:
+          - CFBundleURLName: app.hamstr.ios
+            CFBundleURLSchemes: [hamstr]
+    preBuildScripts:
+      - name: Prepare Kotlin, Python and yt-dlp
+        script: |
+          set -euo pipefail
+          ROOT="$SRCROOT/.."
+          "$ROOT/tools/prepare_ios.sh"
+          cd "$ROOT"
+          if [ "$PLATFORM_NAME" = "iphonesimulator" ]; then
+            if [ "$CONFIGURATION" = "Release" ]; then
+              ./gradlew --no-daemon :shared:linkReleaseFrameworkIosSimulatorArm64
+            else
+              ./gradlew --no-daemon :shared:linkDebugFrameworkIosSimulatorArm64
+            fi
+          else
+            ./gradlew --no-daemon :shared:linkReleaseFrameworkIosArm64
+          fi
+        basedOnDependencyAnalysis: false
+    postBuildScripts:
+      - name: Bundle Python, yt-dlp and Compose resources
+        script: |
+          set -euo pipefail
+          "$SRCROOT/../tools/bundle_ios.sh"
+        basedOnDependencyAnalysis: false

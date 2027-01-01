@@ -1,4 +1,6 @@
 package app.hamstr.ui
+import app.hamstr.hamstrFormat
+import app.hamstr.sysProp
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
@@ -133,7 +135,7 @@ object TourGate {
 }
 
 /** The modifier key for pasting on this computer: ⌘ on a Mac, Ctrl elsewhere. */
-internal val pasteKeys = if (System.getProperty("os.name").orEmpty().startsWith("Mac")) "⌘V" else "Ctrl+V"
+internal val pasteKeys = if (sysProp("os.name").orEmpty().startsWith("Mac")) "⌘V" else "Ctrl+V"
 
 /**
  * What Hamstr is and how it works, in a few pages: each shows the part of the app it talks
@@ -195,7 +197,7 @@ fun Tour(onDone: () -> Unit, modifier: Modifier = Modifier, desktop: Boolean = P
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Txt(
-                    "%02d / %02d".format(page + 1, steps.size),
+                    hamstrFormat("%02d / %02d", page + 1, steps.size),
                     style = Hamstr.type.mono,
                     color = c.ghost,
                     // The dots below say where the reader is.

@@ -1,4 +1,6 @@
 package app.hamstr.nearby
+import app.hamstr.locked
+import app.hamstr.nowMs
 
 import app.hamstr.Log
 import kotlinx.coroutines.delay
@@ -11,7 +13,7 @@ import java.net.SocketTimeoutException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
-import kotlin.concurrent.thread
+import java.lang.Thread
 
 /**
  * Hamstr's Bluetooth LE service, the same on the phone and the computer. A device advertises
@@ -46,12 +48,12 @@ object Ble {
     internal const val PIECE = 480
 
     private const val TAG = "Nearby"
-    private val NO = "no".toByteArray()
+    private val NO = "no".encodeToByteArray()
 
     /** Who is behind [link], when its hello checks out. */
     suspend fun hello(link: GattLink): Peer? {
         val bytes = link.read(INFO) ?: return null
-        val m = runCatching { JSONObject(String(bytes, Charsets.UTF_8)) }.getOrNull() ?: return null
+        val m = runCatching { JSONObject((bytes).decodeToString()) }.getOrNull() ?: return null
         return Nearby.checkHello(m)
     }
 
@@ -93,7 +95,7 @@ object Ble {
 
         private suspend fun receive(max: Int): ByteArray {
             val out = ByteArrayOutputStream()
-            val until = System.currentTimeMillis() + timeout
+            val until = nowMs() + timeout
             while (true) {
                 val piece = link.read(STREAM) ?: throw IOException("Bluetooth read failed")
                 when (piece.firstOrNull()) {
@@ -103,7 +105,7 @@ object Ble {
                         if (piece[0] == END) return out.toByteArray()
                     }
                     else -> {
-                        if (System.currentTimeMillis() > until) throw SocketTimeoutException("Nothing over Bluetooth")
+                        if (nowMs() > until) throw SocketTimeoutException("Nothing over Bluetooth")
                         delay(150)
                     }
                 }
@@ -135,26 +137,26 @@ class BleServer {
     private class Exchange {
         val incoming = LinkedBlockingQueue<ByteArray>()
         val outgoing = LinkedBlockingQueue<ByteArray>()
-        @Volatile var closed = false
+        var closed = false
     }
 
     private class Client {
         val inbox = ByteArrayOutputStream()
         val stream = ByteArrayOutputStream()
-        @Volatile var receipt: ByteArray? = null
+        var receipt: ByteArray? = null
         // What a long read gets for the rest of its value, fixed when it starts.
-        @Volatile var hello: ByteArray? = null
-        @Volatile var piece: ByteArray? = null
-        @Volatile var exchange: Exchange? = null
-        @Volatile var heard = System.currentTimeMillis()
+        var hello: ByteArray? = null
+        var piece: ByteArray? = null
+        var exchange: Exchange? = null
+        var heard = nowMs()
     }
 
     private val clients = ConcurrentHashMap<String, Client>()
 
     private fun client(id: String): Client {
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         // Some platforms never say a device left; one quiet for long enough is forgotten.
-        if (clients.size > 8) clients.entries.removeIf { (_, c) -> now - c.heard > 15 * 60_000L && c.exchange == null }
+        if (clients.size > 8) clients.entries.removeAll(clients.entries.filter { (_, c) -> now - c.heard > 15 * 60_000L && c.exchange == null }.toSet())
         return clients.getOrPut(id) { Client() }.also { it.heard = now }
     }
 
@@ -163,7 +165,7 @@ class BleServer {
         val c = client(client)
         val value = when (characteristic.lowercase()) {
             // A fresh hello for each read from the start; the rest of a long read gets the same one.
-            Ble.INFO -> if (offset == 0) Nearby.hello().toString().toByteArray(Charsets.UTF_8).also { c.hello = it } else c.hello ?: ByteArray(0)
+            Ble.INFO -> if (offset == 0) Nearby.hello().toString().encodeToByteArray().also { c.hello = it } else c.hello ?: ByteArray(0)
             Ble.RECEIPT -> c.receipt ?: Ble.no
             Ble.STREAM -> if (offset == 0) (c.exchange?.outgoing?.poll() ?: byteArrayOf(Ble.NOTHING)).also { c.piece = it } else c.piece ?: ByteArray(0)
             else -> return null
@@ -177,7 +179,7 @@ class BleServer {
         val c = client(client)
         val flag = value[0].toInt()
         return when (characteristic.lowercase()) {
-            Ble.INBOX -> synchronized(c) {
+            Ble.INBOX -> locked(c) {
                 c.inbox.write(value, 1, value.size - 1)
                 when {
                     c.inbox.size() > Ble.MAX_MESSAGE -> { c.inbox.reset(); false }
@@ -190,14 +192,14 @@ class BleServer {
                     else -> true
                 }
             }
-            Ble.STREAM -> synchronized(c) {
+            Ble.STREAM -> locked(c) {
                 if (flag and Ble.START != 0) {
                     // A new exchange ends whatever an earlier one on this connection left behind.
                     c.exchange?.closed = true
                     c.stream.reset()
                     c.exchange = Exchange().also { start(c, it) }
                 }
-                val exchange = c.exchange ?: return@synchronized false
+                val exchange = c.exchange ?: return false
                 c.stream.write(value, 1, value.size - 1)
                 when {
                     c.stream.size() > Ble.CHUNK + Ble.MAX_MESSAGE -> { c.stream.reset(); exchange.closed = true; false }
@@ -216,7 +218,7 @@ class BleServer {
 
     private fun start(c: Client, x: Exchange) {
         val wire = ExchangeWire(x)
-        thread(name = "nearby-ble", isDaemon = true) {
+        Thread({
             try {
                 val first = wire.read(Ble.MAX_MESSAGE)
                 when (val reply = Nearby.receive(first, wire)) {
@@ -229,21 +231,21 @@ class BleServer {
                 // What is left to read still goes out; the next exchange replaces it.
                 if (c.exchange === x && x.outgoing.isEmpty()) c.exchange = null
             }
-        }
+        }, "nearby-ble").apply { isDaemon = true }.start()
     }
 
     private class ExchangeWire(private val x: Exchange) : Wire {
         override var timeout = 30_000
 
         override fun read(max: Int): ByteArray {
-            val until = System.currentTimeMillis() + timeout
+            val until = nowMs() + timeout
             while (true) {
                 x.incoming.poll(250, TimeUnit.MILLISECONDS)?.let {
                     if (it.size > max) throw IOException("A message of ${it.size} bytes")
                     return it
                 }
                 if (x.closed) throw EOFException("The other device left")
-                if (System.currentTimeMillis() > until) throw SocketTimeoutException("Nothing over Bluetooth")
+                if (nowMs() > until) throw SocketTimeoutException("Nothing over Bluetooth")
             }
         }
 

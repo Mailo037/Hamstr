@@ -1,4 +1,7 @@
 package app.hamstr.cast
+import java.lang.Thread
+import app.hamstr.hamstrFormat
+import app.hamstr.nowMs
 
 import app.hamstr.Log
 import java.io.File
@@ -119,10 +122,10 @@ object Convert {
         val mime = when (ext) { "mp3" -> "audio/mpeg"; "m4a" -> "audio/mp4"; else -> "video/mp4" }
         val cache = Cast.cache ?: throw IOException("no place for the copy")
         cache.mkdirs()
-        val key = MessageDigest.getInstance("SHA-1").digest("${m.file.absolutePath}|${m.file.length()}|${m.file.lastModified()}|$plan".toByteArray())
-            .joinToString("") { "%02x".format(it) }.take(24)
+        val key = MessageDigest.getInstance("SHA-1").digest("${m.file.absolutePath}|${m.file.length()}|${m.file.lastModified()}|$plan".encodeToByteArray())
+            .joinToString("") { hamstrFormat("%02x", it) }.take(24)
         val out = File(cache, "$key.$ext")
-        if (out.isFile && out.length() > 0) return out.also { it.setLastModified(System.currentTimeMillis()) } to mime
+        if (out.isFile && out.length() > 0) return out.also { it.setLastModified(nowMs()) } to mime
         tidy(cache)
         val part = File(cache, "$key.part.$ext")
         val codec = when (plan) {

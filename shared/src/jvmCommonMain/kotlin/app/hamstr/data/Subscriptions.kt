@@ -1,4 +1,7 @@
 package app.hamstr.data
+import app.hamstr.ioDispatcher
+import app.hamstr.locked
+import app.hamstr.nowMs
 
 import app.hamstr.Log
 import app.hamstr.engine.MediaInfo
@@ -30,7 +33,7 @@ data class Subscription(
     val mode: Mode = Mode.Video,
     // What was there already, or came since: only what isn't in here is new. Entry keys, or links.
     val seen: Set<String> = emptySet(),
-    val addedAt: Long = System.currentTimeMillis(),
+    val addedAt: Long = nowMs(),
     val checkedAt: Long = 0,
     // Why the last look failed; null when it went through.
     val error: String? = null,
@@ -67,11 +70,10 @@ object Subscriptions {
 
     private var file: File? = null
     private val saves = Channel<Unit>(Channel.CONFLATED)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val lock = Mutex()
 
-    @Synchronized
-    fun init(dir: File) {
+    fun init(dir: File) = locked(this) {
         if (file != null) return
         val f = File(dir, "subscriptions.json")
         file = f
@@ -84,6 +86,7 @@ object Subscriptions {
         scope.launch {
             for (ignored in saves) runCatching { atomic.write(encode()) }.onFailure { Log.e(TAG, "Could not save the followed channels", it) }
         }
+        Unit
     }
 
     private fun save() {
@@ -94,7 +97,7 @@ object Subscriptions {
     private fun lookable() = _all.value.filter { !it.pending && it.error != NOT_A_FEED }
 
     /** One or more followed channels are due for a look. */
-    fun due(now: Long = System.currentTimeMillis()) = lookable().any { now - it.checkedAt >= EVERY }
+    fun due(now: Long = nowMs()) = lookable().any { now - it.checkedAt >= EVERY }
 
     /** When the next one is due, or null while nothing is followed. */
     fun nextCheck(): Long? = lookable().minOfOrNull { it.checkedAt + EVERY }
@@ -150,15 +153,15 @@ object Subscriptions {
                     read.fold(
                         { info ->
                             val entries = info.entries
-                            if (entries == null) s.copy(pending = false, checkedAt = System.currentTimeMillis(), error = NOT_A_FEED)
+                            if (entries == null) s.copy(pending = false, checkedAt = nowMs(), error = NOT_A_FEED)
                             else s.copy(
                                 title = cleanTitle(info.title).takeIf { it != link } ?: info.uploader ?: link,
                                 thumbnail = info.thumbnail ?: entries.firstNotNullOfOrNull { it.thumbnail },
                                 seen = entries.mapTo(LinkedHashSet()) { keyOf(it) },
-                                pending = false, checkedAt = System.currentTimeMillis(), error = null,
+                                pending = false, checkedAt = nowMs(), error = null,
                             )
                         },
-                        { e -> s.copy(pending = false, checkedAt = System.currentTimeMillis(), error = e.message ?: e.toString()) },
+                        { e -> s.copy(pending = false, checkedAt = nowMs(), error = e.message ?: e.toString()) },
                     )
                 }
             }
@@ -187,7 +190,7 @@ object Subscriptions {
      * to [stash] as downloads, one call per channel. Returns how many came.
      */
     suspend fun check(reader: FeedReader, force: Boolean = false, stash: (List<DownloadTask>) -> Unit): Int = lock.withLock {
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         val due = lookable().filter { force || now - it.checkedAt >= EVERY }
         if (due.isEmpty()) 0 else look(due, reader, stash)
     }
@@ -203,7 +206,7 @@ object Subscriptions {
                     throw e
                 } catch (e: Exception) {
                     Log.w(TAG, "Could not look at ${sub.url}: ${e.message}")
-                    set(sub.id) { it.copy(checkedAt = System.currentTimeMillis(), error = e.message ?: e.toString()) }
+                    set(sub.id) { it.copy(checkedAt = nowMs(), error = e.message ?: e.toString()) }
                     continue
                 }
                 val current = _all.value.firstOrNull { it.id == sub.id } ?: continue
@@ -214,7 +217,7 @@ object Subscriptions {
                 set(sub.id) { s ->
                     s.copy(
                         seen = (s.seen + info.entries.orEmpty().map { keyOf(it) }).toList().takeLast(KEEP_SEEN).toSet(),
-                        checkedAt = System.currentTimeMillis(), error = null, stashed = s.stashed + tasks.size,
+                        checkedAt = nowMs(), error = null, stashed = s.stashed + tasks.size,
                         thumbnail = s.thumbnail ?: info.thumbnail,
                     )
                 }
@@ -242,7 +245,7 @@ object Subscriptions {
     fun tasksFor(sub: Subscription, entries: List<PlaylistEntry>, settings: Settings = Prefs.settings.value): List<DownloadTask> {
         if (entries.isEmpty()) return emptyList()
         val group = if (entries.size > 1) UUID.randomUUID().toString() else null
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         val choice = settings.copy(mode = sub.mode).defaultChoice().copy(open = false)
         return entries.mapIndexed { i, e ->
             DownloadTask(
