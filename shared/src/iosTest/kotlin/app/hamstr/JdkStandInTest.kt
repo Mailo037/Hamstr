@@ -76,6 +76,8 @@ class JdkStandInTest {
         val o = JSONObject("""{"a":"","n":null,"d":1.5,"big":12345678901,"l":["ü\n"]}""")
         assertEquals("", o.getString("a"))
         assertTrue(o.isNull("n"))
+        assertEquals("", o.optString("n"))
+        assertTrue("\"n\":null" in o.toString())
         assertEquals(1.5, o.optDouble("d"))
         assertEquals(12_345_678_901, o.optLong("big"))
         assertEquals("ü\n", o.getJSONArray("l").getString(0))

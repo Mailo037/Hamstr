@@ -110,7 +110,7 @@ class JSONArray {
 }
 
 private fun wrap(value: Any?): Any? = when (value) {
-    null -> JSONObject.NULL
+    null, JSONObject.NULL -> JSONObject.NULL
     is JSONObject, is JSONArray, is String, is Boolean, is Number -> value
     is Map<*, *> -> JSONObject(value)
     is Collection<*> -> JSONArray(value)
