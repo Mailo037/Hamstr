@@ -1,6 +1,7 @@
 package app.hamstr.data
-import app.hamstr.nowMs
 
+import app.hamstr.nowMs
+import app.hamstr.sysProp
 import app.hamstr.Platform
 import org.json.JSONArray
 import org.json.JSONObject
@@ -73,5 +74,9 @@ object Backup {
         return Restored(downloads, Positions.all.value.size - before, o.optJSONObject("extras") ?: JSONObject())
     }
 
-    private fun platform() = if (Platform.desktop) "desktop" else "phone"
+    private fun platform() = when {
+        Platform.desktop -> "desktop"
+        sysProp("os.name") == "iOS" -> "ios"
+        else -> "android" // as every backup so far says; restoring compares it
+    }
 }

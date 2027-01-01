@@ -1,6 +1,6 @@
 package app.hamstr.data
-import app.hamstr.locked
 
+import app.hamstr.locked
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

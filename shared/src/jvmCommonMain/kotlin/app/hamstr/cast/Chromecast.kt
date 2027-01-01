@@ -1,8 +1,9 @@
 package app.hamstr.cast
+
+import kotlin.concurrent.Volatile
 import java.lang.Thread
 import app.hamstr.ioDispatcher
 import app.hamstr.locked
-
 import app.hamstr.Log
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +58,7 @@ object Chromecast {
         private var mediaSession: Int? = null
         private var volume: Float? = null
         private var duration = 0.0
-        private var closed = false
+        @Volatile private var closed = false
 
         override suspend fun connect() = withContext(ioDispatcher) {
             // Cast devices show a certificate of their own; the connection is only on this network.

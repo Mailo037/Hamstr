@@ -1,4 +1,5 @@
 package app.hamstr.ui
+
 import app.hamstr.hamstrFormat
 
 fun formatDuration(sec: Int): String = if (sec >= 3600) hamstrFormat("%d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60) else hamstrFormat("%d:%02d", sec / 60, sec % 60)

@@ -1,10 +1,11 @@
 package app.hamstr.cast
+
+import kotlin.concurrent.Volatile
 import app.hamstr.ioDispatcher
 import app.hamstr.locked
 import app.hamstr.hamstrFormat
 import app.hamstr.nowMs
 import app.hamstr.nowNs
-
 import app.hamstr.Log
 import app.hamstr.data.Choice
 import app.hamstr.data.DownloadTask
@@ -148,10 +149,10 @@ object HamstrCast {
         fun stop(item: Incoming)
     }
 
-    private var stage: Stage? = null
+    @Volatile private var stage: Stage? = null
 
     /** Called on the sender when the receiver asks for the next or previous song. */
-    var onSkip: (next: Boolean) -> Boolean = { false }
+    @Volatile var onSkip: (next: Boolean) -> Boolean = { false }
 
     private val _incoming = MutableStateFlow<Incoming?>(null)
     /** What another Hamstr plays here now. */
@@ -191,7 +192,7 @@ object HamstrCast {
     // Devices "Allow once" let play, until the app quits.
     private val allowed = ConcurrentHashMap.newKeySet<String>()
     // When the sender of what plays here was last heard; it asks every second or two.
-    private var heard = 0L
+    @Volatile private var heard = 0L
     private var watch: Job? = null
 
     /** Lets other Hamstr apps play here, through [stage]. */

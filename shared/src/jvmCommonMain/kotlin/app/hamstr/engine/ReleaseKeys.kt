@@ -1,6 +1,6 @@
 package app.hamstr.engine
-import app.hamstr.hamstrFormat
 
+import app.hamstr.hamstrFormat
 import java.security.KeyFactory
 import java.security.MessageDigest
 import java.security.Signature

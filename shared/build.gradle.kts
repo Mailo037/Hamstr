@@ -79,6 +79,11 @@ kotlin {
         }
         val iosArm64Main by getting { dependsOn(iosMain) }
         val iosSimulatorArm64Main by getting { dependsOn(iosMain) }
+        // The JDK stand-in, checked on a simulator (GitHub's Mac).
+        val iosSimulatorArm64Test by getting {
+            kotlin.srcDir("src/iosTest/kotlin")
+            dependencies { implementation(kotlin("test")) }
+        }
     }
 }
 

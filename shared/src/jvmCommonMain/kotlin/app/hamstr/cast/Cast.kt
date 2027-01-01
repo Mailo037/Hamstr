@@ -1,9 +1,10 @@
 package app.hamstr.cast
+
+import kotlin.concurrent.Volatile
 import java.lang.ProcessBuilder
 import app.hamstr.ioDispatcher
 import app.hamstr.locked
 import app.hamstr.nowMs
-
 import app.hamstr.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -179,7 +180,7 @@ class CastSession internal constructor(val device: CastDevice, private val link:
     val preparing: StateFlow<Float?> = _preparing.asStateFlow()
 
     // Commands hold the poll back for a moment, so an old status doesn't undo a fresh tap.
-    private var quietUntil = 0L
+    @Volatile private var quietUntil = 0L
     private val inFlight = java.util.concurrent.atomic.AtomicInteger()
     // The newest command of each kind; an older one that hasn't gone out yet is dropped.
     private val newest = ConcurrentHashMap<Kind, Long>()

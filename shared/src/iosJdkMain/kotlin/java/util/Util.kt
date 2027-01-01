@@ -42,10 +42,13 @@ class Date(val time: Long = (platform.Foundation.NSDate().timeIntervalSince1970 
 }
 
 class Calendar private constructor() {
+    // Like Java's; the device's own may count its years differently (Japanese, Buddhist).
+    private val gregorian = platform.Foundation.NSCalendar.calendarWithIdentifier(platform.Foundation.NSCalendarIdentifierGregorian)
+        ?: platform.Foundation.NSCalendar.currentCalendar
     var timeInMillis: Long = (platform.Foundation.NSDate().timeIntervalSince1970 * 1000.0).toLong()
     fun get(field: Int): Int {
         val date = NSDate(timeInMillis / 1000.0)
-        val cal = platform.Foundation.NSCalendar.currentCalendar
+        val cal = gregorian
         val comps = cal.components(
             platform.Foundation.NSCalendarUnitYear or platform.Foundation.NSCalendarUnitMonth or
                 platform.Foundation.NSCalendarUnitDay or platform.Foundation.NSCalendarUnitHour or
@@ -75,7 +78,7 @@ class Calendar private constructor() {
             year = y.toLong(); month = (m + 1).toLong(); day = d.toLong()
             hour = h.toLong(); minute = min.toLong(); second = s.toLong()
         }
-        timeInMillis = ((platform.Foundation.NSCalendar.currentCalendar.dateFromComponents(comps)?.timeIntervalSince1970 ?: 0.0) * 1000).toLong()
+        timeInMillis = ((gregorian.dateFromComponents(comps)?.timeIntervalSince1970 ?: 0.0) * 1000).toLong()
     }
     fun set(year: Int, month: Int, day: Int, hour: Int, minute: Int) {
         set(YEAR, year); set(MONTH, month); set(DAY_OF_MONTH, day); set(HOUR_OF_DAY, hour); set(MINUTE, minute); set(SECOND, 0)

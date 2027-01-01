@@ -14,10 +14,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItem
+import platform.AVFoundation.addPeriodicTimeObserverForInterval
+import platform.AVFoundation.currentItem
+import platform.AVFoundation.currentTime
+import platform.AVFoundation.duration
 import platform.AVFoundation.pause
 import platform.AVFoundation.play
+import platform.AVFoundation.rate
+import platform.AVFoundation.removeTimeObserver
 import platform.AVFoundation.seekToTime
 import platform.AVKit.AVPlayerViewController
+import platform.CoreMedia.CMTimeGetSeconds
 import platform.CoreMedia.CMTimeMake
 import platform.Foundation.NSURL
 
@@ -37,9 +44,14 @@ object IosPlayer {
         val url = NSURL.fileURLWithPath(path)
         val item = AVPlayerItem(uRL = url)
         val next = AVPlayer(playerItem = item)
-        player?.pause()
+        leave()
         player = next
         _current.value = task
+        // Called every few seconds, and whenever playing starts or stops, also from the system's own controls.
+        observer = next.addPeriodicTimeObserverForInterval(CMTimeMake(5, 1), null) { _ ->
+            _playing.value = next.rate > 0f
+            keepPosition()
+        }
         val resume = Positions.all.value[task.id]
         if (resume != null && resume.position > 0) {
             next.seekToTime(CMTimeMake(resume.position, 1000))
@@ -52,18 +64,36 @@ object IosPlayer {
 
     fun toggle() {
         val p = player ?: return
-        if (_playing.value) { p.pause(); _playing.value = false } else { p.play(); _playing.value = true }
+        if (p.rate > 0f) p.pause() else p.play()
+        _playing.value = p.rate > 0f
     }
 
     fun show() {
         player?.let { present(it) }
     }
 
+    private var observer: Any? = null
+
+    /** Remembers where the current file is, to go on from there next time. */
+    private fun keepPosition() {
+        val task = _current.value ?: return
+        val p = player ?: return
+        val at = CMTimeGetSeconds(p.currentTime())
+        val total = task.durationSec.takeIf { it > 0 }?.toDouble() ?: p.currentItem?.let { CMTimeGetSeconds(it.duration) } ?: return
+        // Not known (NaN) until the file is open.
+        if (at.isFinite() && total.isFinite() && at > 0) Positions.save(task.id, (at * 1000).toLong(), (total * 1000).toLong())
+    }
+
+    private fun leave() {
+        val p = player ?: return
+        keepPosition()
+        observer?.let { p.removeTimeObserver(it) }
+        observer = null
+        p.pause()
+    }
+
     fun close() {
-        player?.pause()
-        _current.value?.let { t ->
-            Positions.save(t.id, 0, t.durationSec * 1000L)
-        }
+        leave()
         presented?.dismissViewControllerAnimated(true, null)
         presented = null
         player = null

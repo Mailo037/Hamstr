@@ -1,19 +1,24 @@
 package app.hamstr
 
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.identityHashCode
 import platform.Foundation.NSLock
+import platform.Foundation.NSRecursiveLock
 
-@PublishedApi
-internal val hamstrLocks = HashMap<Any, NSLock>()
-@PublishedApi
-internal val hamstrLockGuard = NSLock()
+// One lock per object, by identity: many of these objects are collections, whose own hashCode
+// changes with what is in them. Recursive, as on the JVM: locked functions call each other.
+private val locks = HashMap<Int, NSRecursiveLock>()
+private val guard = NSLock()
 
+@OptIn(ExperimentalNativeApi::class)
 @PublishedApi
-internal fun hamstrLockFor(lock: Any): NSLock {
-    hamstrLockGuard.lock()
+internal fun hamstrLockFor(lock: Any): NSRecursiveLock {
+    val id = lock.identityHashCode()
+    guard.lock()
     try {
-        return hamstrLocks.getOrPut(lock) { NSLock() }
+        return locks.getOrPut(id) { NSRecursiveLock() }
     } finally {
-        hamstrLockGuard.unlock()
+        guard.unlock()
     }
 }
 

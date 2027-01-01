@@ -105,7 +105,7 @@ For your computer:
 | `Hamstr-x.y.z-linux-x64.deb` | Debian, Ubuntu and the like |
 | `Hamstr-x.y.z-ios.ipa` | iPhone and iPad, sideloaded with AltStore, SideStore or Sideloadly |
 
-The installers aren't signed yet, so Windows SmartScreen (*More info › Run anyway*) and macOS Gatekeeper (right-click › *Open*) ask before the first start. The IPA isn't signed either: open it in AltStore, SideStore or Sideloadly and sign it with your Apple ID. Files land in *On My iPhone › Hamstr* in the Files app. The desktop app updates itself too (Settings › About): it installs the new version and opens again, and only one whose checksums carry Hamstr's release signature. `SHA256SUMS.txt` in each release lists the checksums of every file, `SHA256SUMS.txt.sig` signs them.
+The installers aren't signed yet, so Windows SmartScreen (*More info › Run anyway*) and macOS Gatekeeper (right-click › *Open*) ask before the first start. The IPA isn't signed either: open it in AltStore, SideStore or Sideloadly and sign it with your Apple ID. Files land in *On My iPhone › Hamstr* in the Files app. The iPhone app runs yt-dlp only, without Cheek and FFmpeg: it takes files that come in one piece and doesn't merge or convert, and it has no Nearby or *Play on* yet. The desktop app updates itself too (Settings › About): it installs the new version and opens again, and only one whose checksums carry Hamstr's release signature. `SHA256SUMS.txt` in each release lists the checksums of every file, `SHA256SUMS.txt.sig` signs them.
 
 On the computer the library lists everything you stashed, with search, and plays videos and songs in Hamstr's own player. Pick quality and format for a link under *Options* in the + sheet, or drop links and files on the window.
 

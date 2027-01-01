@@ -1,6 +1,6 @@
 package app.hamstr.ui.components
-import app.hamstr.nowMs
 
+import app.hamstr.nowMs
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.spring

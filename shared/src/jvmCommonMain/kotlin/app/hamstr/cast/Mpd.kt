@@ -1,7 +1,8 @@
 package app.hamstr.cast
-import app.hamstr.ioDispatcher
-import app.hamstr.hamstrFormat
 
+import kotlin.concurrent.Volatile
+import app.hamstr.ioDispatcher
+import app.hamstr.rootFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -33,9 +34,9 @@ object Mpd {
         // Commands and the status poll each have a connection, so a tap never waits for a poll.
         private val commands = Conn(device)
         private val polls = Conn(device)
-        private var song: String? = null
-        private var played = false
-        private var stopped = false
+        @Volatile private var song: String? = null
+        @Volatile private var played = false
+        @Volatile private var stopped = false
 
         private suspend fun run(command: String) = commands.run(command)
 
@@ -47,12 +48,12 @@ object Mpd {
             val id = commands.run(listOf("command_list_ok_begin", "clear", "addid ${quote(url)}", "command_list_end").joinToString("\n"))["id"]
             song = id
             commands.run(listOfNotNull("command_list_begin", "playid ${id ?: 0}", "pause 1".takeIf { !play }, "command_list_end").joinToString("\n"))
-            if (at > 1) runCatching { run("seekcur ${hamstrFormat("%.1f", java.util.Locale.ROOT, at)}") }
+            if (at > 1) runCatching { run("seekcur ${rootFormat("%.1f", at)}") }
         }
 
         override suspend fun play() { stopped = false; run("pause 0") }
         override suspend fun pause() { run("pause 1") }
-        override suspend fun seek(seconds: Double) { run("seekcur ${hamstrFormat("%.1f", java.util.Locale.ROOT, seconds)}") }
+        override suspend fun seek(seconds: Double) { run("seekcur ${rootFormat("%.1f", seconds)}") }
         override suspend fun setVolume(level: Float) { run("setvol ${(level * 100).toInt().coerceIn(0, 100)}") }
 
         override suspend fun status(): CastStatus {

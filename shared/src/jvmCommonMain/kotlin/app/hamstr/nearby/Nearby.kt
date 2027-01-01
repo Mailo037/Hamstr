@@ -1,10 +1,11 @@
 package app.hamstr.nearby
+
+import kotlin.concurrent.Volatile
 import java.lang.Math
 import app.hamstr.ioDispatcher
 import app.hamstr.hamstrFormat
 import app.hamstr.locked
 import app.hamstr.nowMs
-
 import app.hamstr.Log
 import app.hamstr.data.AtomicJson
 import app.hamstr.data.DownloadStore
@@ -148,7 +149,7 @@ object Nearby {
     val name: String get() = Prefs.settings.value.deviceName.ifBlank { defaultName }
 
     /** Where files from other devices land until they are complete; the app moves them on. */
-    var inbox: File? = null
+    @Volatile var inbox: File? = null
 
     private var transports: List<Transport> = emptyList()
     private var available = true

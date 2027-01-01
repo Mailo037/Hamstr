@@ -38,10 +38,6 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
-	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Hamstr finds your other devices nearby and sends them links and files.</string>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>Hamstr finds your other devices nearby and sends them links and files.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>UIBackgroundModes</key>

@@ -30,13 +30,36 @@ if [ -d "$PYTHON_XC/$SLICE/$DYN/python3.13/lib-dynload" ]; then
   rsync -a "$PYTHON_XC/$SLICE/$DYN/python3.13/lib-dynload/" "$APP/python/lib/python3.13/lib-dynload/"
 fi
 
+# A device loads compiled modules only from frameworks, and the sideloaders sign only those: each
+# .so moves into one of its own, and a .fwork file in its old place tells Python where it went
+# (what BeeWare's build/utils.sh does, which can't be used here because it signs them too).
+DYNLOAD="python/lib/python3.13/lib-dynload"
+rm -f "$APP/$DYNLOAD"/_test*.so "$APP/$DYNLOAD"/_ctypes_test*.so "$APP/$DYNLOAD"/xx*.so
+for SO in "$APP/$DYNLOAD"/*.so; do
+  [ -e "$SO" ] || { echo "No compiled Python modules in $APP/$DYNLOAD" >&2; exit 1; }
+  FILE="$(basename "$SO" .so)"
+  NAME="${FILE%%.*}"
+  FRAMEWORK="Frameworks/$NAME.framework"
+  rm -rf "$APP/$FRAMEWORK"
+  mkdir -p "$APP/$FRAMEWORK"
+  cp "$PYTHON_XC/build/iOS-dylib-Info-template.plist" "$APP/$FRAMEWORK/Info.plist"
+  plutil -replace CFBundleExecutable -string "$NAME" "$APP/$FRAMEWORK/Info.plist"
+  plutil -replace CFBundleIdentifier -string "app.hamstr.ios.python.$(echo "$NAME" | tr '_' '-')" "$APP/$FRAMEWORK/Info.plist"
+  mv "$SO" "$APP/$FRAMEWORK/$NAME"
+  echo "$FRAMEWORK/$NAME" > "$APP/$DYNLOAD/$FILE.fwork"
+  echo "$DYNLOAD/$FILE.fwork" > "$APP/$FRAMEWORK/$NAME.origin"
+done
+
 rm -rf "$APP/yt_dlp_root"
 cp -R "$ROOT/iosApp/build/yt_dlp_root" "$APP/yt_dlp_root"
 
 # Static Shared.framework cannot carry Compose resources; they live in the app bundle.
 RES_SRC="$ROOT/shared/build/generated/compose/resourceGenerator/preparedResources/commonMain/composeResources"
 RES_DST="$APP/compose-resources/composeResources/app.hamstr.res.generated.resources"
-if [ -d "$RES_SRC" ]; then
+if [ ! -d "$RES_SRC" ]; then
+  echo "No Compose resources at $RES_SRC" >&2
+  exit 1
+else
   rm -rf "$APP/compose-resources"
   mkdir -p "$RES_DST"
   cp -R "$RES_SRC/." "$RES_DST/"

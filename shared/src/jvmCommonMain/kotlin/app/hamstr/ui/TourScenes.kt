@@ -1,7 +1,7 @@
 package app.hamstr.ui
+
 import app.hamstr.hamstrFormat
 import app.hamstr.nowMs
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable

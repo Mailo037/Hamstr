@@ -1,7 +1,7 @@
 package app.hamstr.ui
+
 import app.hamstr.hamstrFormat
 import app.hamstr.sysProp
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -109,7 +109,8 @@ internal enum class TourStep(
     Look(Res.string.tour_look_badge, Res.string.tour_look_title, Res.string.tour_look_text);
 
     companion object {
-        fun on(desktop: Boolean) = entries.filter { !(desktop && it.phoneOnly) }
+        // The iPhone app has no Nearby yet.
+        fun on(desktop: Boolean) = entries.filter { !(desktop && it.phoneOnly) && !(it == Send && sysProp("os.name") == "iOS") }
     }
 }
 

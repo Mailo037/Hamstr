@@ -1,23 +1,31 @@
 package app.hamstr.ios
 
 import app.hamstr.data.KeyValues
+import platform.Foundation.NSApplicationSupportDirectory
+import platform.Foundation.NSBundle
+import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSDocumentDirectory
-import platform.Foundation.NSFileManager
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.NSUserDomainMask
 import java.io.File
 
 object IosPaths {
-    val documents: File by lazy {
-        val path = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true).first() as String
-        File(path).also { it.mkdirs() }
-    }
-    val data: File get() = File(documents, "Hamstr").also { it.mkdirs() }
+    private fun folder(kind: ULong): File =
+        File(NSSearchPathForDirectoriesInDomains(kind, NSUserDomainMask, true).first() as String).also { it.mkdirs() }
+
+    /** What the Files app shows as On My iPhone › Hamstr. */
+    val documents: File by lazy { folder(NSDocumentDirectory) }
     val downloads: File get() = File(documents, "Hamstr").also { it.mkdirs() }
+
+    /** Hamstr's own files, away from the downloads, where nobody deletes the history by accident. */
+    val data: File get() = File(folder(NSApplicationSupportDirectory), "Hamstr").also { it.mkdirs() }
     val parts: File get() = File(data, "parts").also { it.mkdirs() }
-    val cache: File get() = File(data, "cache").also { it.mkdirs() }
-    val tools: File get() = File(data, "tools").also { it.mkdirs() }
+    val cache: File get() = File(folder(NSCachesDirectory), "Hamstr").also { it.mkdirs() }
+
+    /** The app itself, and in it what yt-dlp runs on. */
+    val bundle: File get() = File(NSBundle.mainBundle.bundlePath)
+    val engine: List<File> get() = listOf(File(bundle, "python"), File(bundle, "yt_dlp_root"), File(bundle, "Frameworks"))
 }
 
 class IosKeyValues(private val name: String) : KeyValues {
@@ -56,8 +64,3 @@ class IosKeyValues(private val name: String) : KeyValues {
 }
 
 fun folderSize(dir: File): Long = if (!dir.exists()) 0 else dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-
-@OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
-fun documentsVisible() {
-    NSFileManager.defaultManager.createDirectoryAtPath(IosPaths.downloads.path, true, null, null)
-}

@@ -1,6 +1,6 @@
 package app.hamstr.ui
-import app.hamstr.locked
 
+import app.hamstr.locked
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -46,7 +46,8 @@ private object Thumbs {
 
     private fun weight(image: ImageBitmap) = image.width.toLong() * image.height * 4
 
-    fun get(key: String): ImageBitmap? = locked(this) { images[key] }
+    // Taken out and put back: what was asked for last stands last, so the oldest in the map is the least recently used.
+    fun get(key: String): ImageBitmap? = locked(this) { images.remove(key)?.also { images[key] = it } }
 
     fun put(key: String, image: ImageBitmap) = locked(this) {
         images.put(key, image)?.let { bytes -= weight(it) }

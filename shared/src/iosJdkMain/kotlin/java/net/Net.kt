@@ -14,10 +14,6 @@ import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.sizeOf
 import kotlinx.cinterop.value
-import platform.Foundation.NSString
-import platform.Foundation.stringByAddingPercentEncodingWithAllowedCharacters
-import platform.Foundation.NSCharacterSet
-import platform.Foundation.URLQueryAllowedCharacterSet
 import platform.posix.AF_INET
 import platform.posix.SOCK_DGRAM
 import platform.posix.SOCK_STREAM
@@ -111,25 +107,49 @@ class HttpURLConnection(url: URL) : URLConnection(url) {
     fun disconnect() {}
     fun getHeaderField(name: String) = headers[name]
     val contentLengthLong: Long get() { ensure(); return (body?.size ?: 0).toLong() }
+    // No HTTP client behind it yet: failing says so, an empty 200 would pass for an answer.
     private fun ensure() {
-        if (body != null) return
-        code = 200
-        body = ByteArray(0)
+        if (body == null) throw java.io.IOException("HttpURLConnection isn't there on iOS")
     }
 }
 
 class URLEncoder {
     companion object {
-        fun encode(text: String, charset: String = "UTF-8"): String =
-            (text as NSString).stringByAddingPercentEncodingWithAllowedCharacters(NSCharacterSet.URLQueryAllowedCharacterSet) ?: text
+        fun encode(text: String, charset: String = "UTF-8"): String = buildString {
+            for (b in text.encodeToByteArray()) {
+                val v = b.toInt() and 0xff
+                val c = v.toChar()
+                when {
+                    c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c in ".-*_" -> append(c)
+                    c == ' ' -> append('+')
+                    else -> append('%').append(v.toString(16).uppercase().padStart(2, '0'))
+                }
+            }
+        }
     }
 }
 class URLDecoder {
     companion object {
-        fun decode(text: String, charset: String = "UTF-8"): String = text.replace("+", " ").let {
-            var s = it
-            val regex = Regex("%[0-9A-Fa-f]{2}")
-            regex.replace(s) { m -> m.value.substring(1).toInt(16).toChar().toString() }
+        /** Byte by byte: a character outside ASCII is several escapes. */
+        fun decode(text: String, charset: String = "UTF-8"): String {
+            val out = java.io.ByteArrayOutputStream()
+            var i = 0
+            while (i < text.length) {
+                if (text[i] == '%') {
+                    val v = text.substring(i + 1, minOf(i + 3, text.length)).takeIf { it.length == 2 }?.toIntOrNull(16)
+                        ?: throw IllegalArgumentException("Bad escape in $text")
+                    out.write(v)
+                    i += 3
+                } else if (text[i] == '+') {
+                    out.write(' '.code)
+                    i++
+                } else {
+                    val from = i
+                    while (i < text.length && text[i] != '%' && text[i] != '+') i++
+                    out.write(text.substring(from, i).encodeToByteArray())
+                }
+            }
+            return out.toString()
         }
     }
 }

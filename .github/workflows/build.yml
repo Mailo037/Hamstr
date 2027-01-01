@@ -70,6 +70,9 @@ jobs:
       - name: XcodeGen
         run: brew install xcodegen
 
+      - name: JDK stand-in tests
+        run: ./gradlew --no-daemon :shared:iosSimulatorArm64Test
+
       - name: iOS app
         run: |
           tools/build_ios.sh

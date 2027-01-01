@@ -68,7 +68,6 @@ import app.hamstr.ui.FxRow
 import app.hamstr.ui.HiddenSettings
 import app.hamstr.ui.LanguageBlock
 import app.hamstr.ui.LookBlocks
-import app.hamstr.ui.NearbySettings
 import app.hamstr.ui.Overlay
 import app.hamstr.ui.StashScreen
 import app.hamstr.ui.StorageUse
@@ -94,10 +93,17 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import platform.Foundation.NSBundle
+import platform.Foundation.NSUserDefaults
 import java.io.File
 
 private fun appVersion(): String =
     NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "0.12.1"
+
+/** iOS keeps an app's language itself and reads it when the app starts, so a pick shows from the next start on. */
+private fun useLanguage(tag: String) {
+    val defaults = NSUserDefaults.standardUserDefaults
+    if (tag.isEmpty()) defaults.removeObjectForKey("AppleLanguages") else defaults.setObject(listOf(tag), "AppleLanguages")
+}
 
 private enum class Tab(val label: StringResource, val icon: DrawableResource) {
     Stash(Res.string.tab_stash, Res.drawable.ic_download),
@@ -112,7 +118,6 @@ private enum class Page(val title: StringResource) {
     Following(Res.string.page_following),
     Playback(Res.string.page_playback),
     Engine(Res.string.page_engine),
-    Devices(Res.string.page_devices),
     Hidden(Res.string.page_hidden),
     Data(Res.string.page_data),
     About(Res.string.page_about),
@@ -162,8 +167,11 @@ private fun Phone() {
                     },
                     onOpenAdd = { clipLink = clipboardLink(); adding = true },
                     onMenu = { t ->
-                        if (t.status == Status.Done) play(t, visible.filter { it.status == Status.Done })
-                        else Downloads.control.retry(listOf(t.id), updateFirst = false)
+                        when {
+                            t.status.active -> {} // its swipe actions pause and cancel it
+                            t.status == Status.Done && t.filePath?.let { File(it).exists() } == true -> play(t, visible.filter { it.status == Status.Done })
+                            else -> Downloads.control.retry(listOf(t.id), updateFirst = false)
+                        }
                     },
                     onPlay = ::play,
                     onHide = { list -> DownloadStore.setHidden(list.map { it.id }.toSet(), true) },
@@ -186,7 +194,8 @@ private fun Phone() {
         }
         Overlay(visible = adding, onDismiss = { adding = false }) {
             AddSheet(
-                clipboardLink = clipLink ?: clipboardLink(),
+                // Read once when the sheet opens: iOS asks before every look at the clipboard.
+                clipboardLink = clipLink,
                 onLink = { IosQueue.stash(it); adding = false; tab = Tab.Stash },
                 onFiles = { adding = false },
                 onStash = { url, choice -> IosQueue.stash(url, choice); adding = false; tab = Tab.Stash },
@@ -271,7 +280,7 @@ private fun Settings(padding: PaddingValues, engine: EngineState, page: Page?, o
                 Page.Appearance -> Group {
                     LookBlocks()
                     val s by Prefs.settings.collectAsState()
-                    LanguageBlock(s.language) { tag -> Prefs.edit { it.copy(language = tag) } }
+                    LanguageBlock(s.language) { tag -> Prefs.edit { it.copy(language = tag) }; useLanguage(tag) }
                 }
                 Page.Motion -> {
                     val s by Prefs.settings.collectAsState()
@@ -299,15 +308,14 @@ private fun Settings(padding: PaddingValues, engine: EngineState, page: Page?, o
                         })
                     }
                 }
-                Page.Devices -> NearbySettings()
                 Page.Hidden -> HiddenSettings(onDelete = null, onHint = {}, onMenu = {})
                 Page.Data -> DataSettings(
                     measure = {
                         StorageUse(
                             listOf(
                                 StorageUse.Part(StorageUse.Kind.Downloads, folderSize(IosPaths.downloads)),
-                                StorageUse.Part(StorageUse.Kind.App, 0),
-                                StorageUse.Part(StorageUse.Kind.Engine, folderSize(IosPaths.tools)),
+                                StorageUse.Part(StorageUse.Kind.App, folderSize(IosPaths.bundle) - IosPaths.engine.sumOf(::folderSize)),
+                                StorageUse.Part(StorageUse.Kind.Engine, IosPaths.engine.sumOf(::folderSize)),
                                 StorageUse.Part(StorageUse.Kind.Data, folderSize(IosPaths.data)),
                                 StorageUse.Part(StorageUse.Kind.Cache, folderSize(IosPaths.cache)),
                             ),

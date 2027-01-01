@@ -1,9 +1,10 @@
 package app.hamstr.nearby
+
+import kotlin.concurrent.Volatile
 import java.lang.Runtime
 import java.lang.Thread
 import app.hamstr.locked
 import app.hamstr.nowMs
-
 import app.hamstr.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -47,7 +48,7 @@ class LanTransport(private val onStart: () -> Unit = {}, private val onStop: () 
     private val jobs = mutableListOf<Job>()
     // A handful of incoming connections at a time; more only wait.
     private val incoming = Semaphore(8)
-    private var eager = false
+    @Volatile private var eager = false
     private var hooked = false
 
     override fun start(scope: CoroutineScope) {

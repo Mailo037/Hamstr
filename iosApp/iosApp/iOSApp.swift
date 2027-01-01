@@ -14,9 +14,9 @@ struct iOSApp: App {
             var error: NSString?
             let list = (args as? [String]) ?? []
             let out = HamstrYtDlp(list, &error)
-            if let out { return out }
-            return error as String? ?? "yt-dlp failed"
+            return YtDlpResult(output: out ?? "", error: error as String?)
         }
+        YtDlpBridge.shared.stop = { HamstrYtDlpStop() }
     }
 
     var body: some Scene {

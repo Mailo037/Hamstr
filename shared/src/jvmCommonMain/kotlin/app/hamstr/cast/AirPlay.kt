@@ -1,7 +1,8 @@
 package app.hamstr.cast
-import app.hamstr.ioDispatcher
-import app.hamstr.hamstrFormat
 
+import kotlin.concurrent.Volatile
+import app.hamstr.ioDispatcher
+import app.hamstr.rootFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -10,7 +11,6 @@ import java.io.BufferedInputStream
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.util.Locale
 import java.util.UUID
 
 /**
@@ -44,8 +44,8 @@ object AirPlay {
         // poll has a connection of its own, so a tap never waits behind it.
         private val commands = Conn(device, session)
         private val polls = Conn(device, session)
-        private var played = false
-        private var stopped = false
+        @Volatile private var played = false
+        @Volatile private var stopped = false
 
         private suspend fun call(method: String, path: String, body: String? = null, type: String? = null) = commands.call(method, path, body, type)
 
@@ -65,7 +65,7 @@ object AirPlay {
 
         override suspend fun play() { stopped = false; call("POST", "/rate?value=1.000000") }
         override suspend fun pause() { call("POST", "/rate?value=0.000000") }
-        override suspend fun seek(seconds: Double) { call("POST", "/scrub?position=${hamstrFormat("%.6f", Locale.ROOT, seconds)}") }
+        override suspend fun seek(seconds: Double) { call("POST", "/scrub?position=${rootFormat("%.6f", seconds)}") }
         override suspend fun setVolume(level: Float) {} // the video protocol has no volume
 
         /** Duration and position, from GET /scrub. */

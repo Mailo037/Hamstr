@@ -1,9 +1,10 @@
 package app.hamstr.data
+
+import kotlin.concurrent.Volatile
 import java.lang.Thread
 import app.hamstr.ioDispatcher
 import app.hamstr.locked
 import app.hamstr.nowMs
-
 import app.hamstr.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -145,7 +146,7 @@ fun collapseVersions(done: List<DownloadTask>): List<Pair<DownloadTask, List<Dow
 object DownloadStore {
     private val _tasks = MutableStateFlow<List<DownloadTask>>(emptyList())
     val tasks: StateFlow<List<DownloadTask>> = _tasks.asStateFlow()
-    private var file: File? = null
+    @Volatile private var file: File? = null
     private var worker: Job? = null
     private val saves = Channel<Unit>(Channel.CONFLATED)
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
@@ -224,7 +225,7 @@ object DownloadStore {
     )
 
     // The last list's summary: a tick leaves the list as it is, so it doesn't scan the history again.
-    private var summarized: Pair<List<DownloadTask>, Summary>? = null
+    @Volatile private var summarized: Pair<List<DownloadTask>, Summary>? = null
 
     /** [Summary] of the list now, worked out once per list. */
     fun summary(): Summary {
@@ -273,7 +274,7 @@ object DownloadStore {
     /** Where each id is in one list. Progress ticks only replace entries in place, so it carries over to the next list. */
     private class Index(val list: List<DownloadTask>, val at: Map<String, Int>)
 
-    private var index: Index? = null
+    @Volatile private var index: Index? = null
 
     /** [id]'s place in [list], from the index (made once per new order of the list) instead of a search. */
     private fun indexOf(list: List<DownloadTask>, id: String): Int {
@@ -329,7 +330,7 @@ object DownloadStore {
      * queue's jobs, taken under the lock it starts downloads with: a job that ends meanwhile is
      * still stopped (which pauses it), and none starts in between to slip past the Pause.
      */
-    fun pauseWaiting(ids: Set<String>, busy: Set<String>): List<String>  = locked(this) {
+    fun pauseWaiting(ids: Set<String>, busy: Set<String>): List<String> = locked(this) {
         updateAll(which = { it.id in ids && it.status == Status.Queued && it.id !in busy }) {
             it.copy(status = Status.Paused, speed = "", etaSec = -1, stage = null, retryAt = 0)
         }
@@ -341,7 +342,7 @@ object DownloadStore {
      * save, where a loop of [update]s would copy the list, redraw and write once per entry.
      * Returns how many entries changed.
      */
-    fun updateAll(persist: Boolean = true, which: (DownloadTask) -> Boolean, block: (DownloadTask) -> DownloadTask): Int  = locked(this) {
+    fun updateAll(persist: Boolean = true, which: (DownloadTask) -> Boolean, block: (DownloadTask) -> DownloadTask): Int = locked(this) {
         var changed = 0
         val ids = ArrayList<String>()
         _tasks.update { list ->
@@ -378,7 +379,7 @@ object DownloadStore {
     }
 
     /** Takes entries off the list and returns them with their places, for [restore]. */
-    fun removeAll(ids: Set<String>): List<IndexedValue<DownloadTask>>  = locked(this) {
+    fun removeAll(ids: Set<String>): List<IndexedValue<DownloadTask>> = locked(this) {
         var removed = emptyList<IndexedValue<DownloadTask>>()
         _tasks.update { list ->
             removed = list.withIndex().filter { it.value.id in ids }
@@ -433,7 +434,7 @@ object DownloadStore {
 
     /** [tasks] the way downloads.json keeps them, for a backup; [decode] reads it back. */
     /** The list with every running download's latest progress, as one consistent copy (for saving and backups). */
-    fun snapshot(): List<DownloadTask>  = locked(this) {
+    fun snapshot(): List<DownloadTask> = locked(this) {
         val list = _tasks.value
         val live = _live.value
         return if (live.isEmpty()) list else list.map { current(it, live) }
@@ -445,7 +446,7 @@ object DownloadStore {
      * Adds entries from a backup that aren't on the list yet, after the ones that are. Nothing
      * starts downloading by itself: what was waiting or running there waits here, paused.
      */
-    fun merge(incoming: List<DownloadTask>): Int  = locked(this) {
+    fun merge(incoming: List<DownloadTask>): Int = locked(this) {
         var added = 0
         _tasks.update { list ->
             val known = list.mapTo(HashSet()) { it.id }

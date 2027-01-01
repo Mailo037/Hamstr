@@ -1,7 +1,8 @@
 package app.hamstr.nearby
+
+import kotlin.concurrent.Volatile
 import app.hamstr.locked
 import app.hamstr.nowMs
-
 import app.hamstr.Log
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -137,18 +138,18 @@ class BleServer {
     private class Exchange {
         val incoming = LinkedBlockingQueue<ByteArray>()
         val outgoing = LinkedBlockingQueue<ByteArray>()
-        var closed = false
+        @Volatile var closed = false
     }
 
     private class Client {
         val inbox = ByteArrayOutputStream()
         val stream = ByteArrayOutputStream()
-        var receipt: ByteArray? = null
+        @Volatile var receipt: ByteArray? = null
         // What a long read gets for the rest of its value, fixed when it starts.
-        var hello: ByteArray? = null
-        var piece: ByteArray? = null
-        var exchange: Exchange? = null
-        var heard = nowMs()
+        @Volatile var hello: ByteArray? = null
+        @Volatile var piece: ByteArray? = null
+        @Volatile var exchange: Exchange? = null
+        @Volatile var heard = nowMs()
     }
 
     private val clients = ConcurrentHashMap<String, Client>()

@@ -1,6 +1,6 @@
 package app.hamstr.data
-import app.hamstr.locked
 
+import app.hamstr.locked
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

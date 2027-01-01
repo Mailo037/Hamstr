@@ -1,7 +1,7 @@
 package app.hamstr.ui.components
+
 import app.hamstr.locked
 import app.hamstr.nowNs
-
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 

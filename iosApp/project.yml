@@ -68,8 +68,6 @@ targets:
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         UIBackgroundModes: [audio]
-        NSLocalNetworkUsageDescription: Hamstr finds your other devices nearby and sends them links and files.
-        NSBluetoothAlwaysUsageDescription: Hamstr finds your other devices nearby and sends them links and files.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         CFBundleURLTypes:

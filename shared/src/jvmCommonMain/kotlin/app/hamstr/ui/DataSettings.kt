@@ -1,7 +1,7 @@
 package app.hamstr.ui
+
 import app.hamstr.ioDispatcher
 import app.hamstr.hamstrFormat
-
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas

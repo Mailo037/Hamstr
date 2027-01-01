@@ -1,7 +1,7 @@
 package app.hamstr.data
+
 import app.hamstr.locked
 import app.hamstr.nowNs
-
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -37,7 +37,7 @@ class Latest<K> {
     private var delivered: Any? = NOTHING
 
     /** Hands [key] to [deliver] unless it was the last one delivered; true when [deliver] ran. */
-    fun send(key: K, deliver: () -> Boolean): Boolean  = locked(this) {
+    fun send(key: K, deliver: () -> Boolean): Boolean = locked(this) {
         if (delivered == key) return false
         delivered = NOTHING
         if (deliver()) delivered = key

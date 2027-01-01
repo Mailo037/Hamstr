@@ -2,5 +2,5 @@ package app.hamstr
 
 import kotlinx.coroutines.CoroutineDispatcher
 
-/** Background work: Dispatchers.IO on the JVM, Default on iOS where IO is not public. */
+/** Background work that may block: Dispatchers.IO, which iOS only has as an extension. */
 expect val ioDispatcher: CoroutineDispatcher

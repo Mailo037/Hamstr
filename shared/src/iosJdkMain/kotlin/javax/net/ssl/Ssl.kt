@@ -3,8 +3,11 @@ package javax.net.ssl
 import java.net.Socket
 import java.security.cert.X509Certificate
 
+// No TLS behind these yet: they fail instead of sending in the clear what should be encrypted.
+private fun noTls(): Nothing = throw java.io.IOException("TLS sockets aren't there on iOS yet")
+
 class SSLSocket : Socket() {
-    fun startHandshake() {}
+    fun startHandshake() { noTls() }
 }
 class SSLContext(private val protocol: String) {
     fun init(km: Any?, tm: Array<TrustManager>?, random: Any?) {}
@@ -15,8 +18,8 @@ class SSLContext(private val protocol: String) {
     }
 }
 class SSLSocketFactory {
-    fun createSocket(host: String, port: Int) = SSLSocket().also { it.connect(java.net.InetSocketAddress(host, port)) }
-    fun createSocket() = SSLSocket()
+    fun createSocket(host: String, port: Int): SSLSocket = noTls()
+    fun createSocket(): SSLSocket = noTls()
 }
 interface TrustManager
 interface X509TrustManager : TrustManager {

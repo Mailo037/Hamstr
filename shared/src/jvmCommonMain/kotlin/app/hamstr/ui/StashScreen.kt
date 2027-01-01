@@ -1,6 +1,6 @@
 package app.hamstr.ui
-import app.hamstr.nowMs
 
+import app.hamstr.nowMs
 import app.hamstr.ui.components.rememberAmbientClock
 import kotlin.math.PI
 import kotlin.math.cos

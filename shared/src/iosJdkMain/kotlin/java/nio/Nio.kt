@@ -3,7 +3,6 @@ package java.nio.file
 
 import java.io.File
 import java.io.IOException
-import platform.Foundation.NSFileManager
 
 class Path(val path: String) {
     fun toFile() = File(path)
@@ -16,12 +15,10 @@ enum class StandardOpenOption { READ, WRITE, CREATE, TRUNCATE_EXISTING }
 
 object Files {
     fun move(from: Path, to: Path, vararg options: StandardCopyOption): Path {
-        val fm = NSFileManager.defaultManager
-        if (StandardCopyOption.REPLACE_EXISTING in options && fm.fileExistsAtPath(to.path)) {
-            fm.removeItemAtPath(to.path, null)
-        }
+        if (StandardCopyOption.REPLACE_EXISTING !in options && File(to.path).exists()) throw IOException("${to.path} exists")
         File(to.path).parentFile?.mkdirs()
-        if (!fm.moveItemAtPath(from.path, to.path, null)) throw IOException("Could not move ${from.path}")
+        // One step: a crash leaves the old file or the new one, never none.
+        if (platform.posix.rename(from.path, to.path) != 0) throw IOException("Could not move ${from.path}")
         return to
     }
     fun copy(from: Path, to: Path, vararg options: StandardCopyOption): Path {

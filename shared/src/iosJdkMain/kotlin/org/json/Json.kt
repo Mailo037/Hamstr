@@ -7,9 +7,10 @@ class JSONObject {
 
     constructor()
     constructor(json: String) { parse(json.trim()).let { if (it is JSONObject) map.putAll(it.map) else throw JSONException("Not an object") } }
-    constructor(map: Map<*, *>) { map.forEach { (k, v) -> this.map[k.toString()] = v } }
+    constructor(map: Map<*, *>) { map.forEach { (k, v) -> this.map[k.toString()] = wrap(v) } }
 
-    fun put(key: String, value: Any?): JSONObject { map[key] = wrap(value); return this }
+    /** Null takes the key out, as in org.json; JSON's own null is [NULL]. */
+    fun put(key: String, value: Any?): JSONObject { if (value == null) map.remove(key) else map[key] = wrap(value); return this }
     fun putOpt(key: String, value: Any?): JSONObject { if (value != null) put(key, value); return this }
     fun remove(key: String): Any? = map.remove(key)
     fun has(key: String) = map.containsKey(key)
@@ -20,7 +21,7 @@ class JSONObject {
 
     fun get(key: String): Any = map[key] ?: throw JSONException("Missing $key")
     fun opt(key: String): Any? = map[key]?.takeUnless { it === NULL }
-    fun getString(key: String) = optString(key).ifEmpty { throw JSONException("Missing $key") }.let { if (!has(key) || isNull(key)) throw JSONException("Missing $key") else optString(key) }
+    fun getString(key: String) = if (isNull(key)) throw JSONException("Missing $key") else optString(key)
     fun optString(key: String, fallback: String = ""): String {
         val v = opt(key) ?: return fallback
         return v.toString()
@@ -38,13 +39,13 @@ class JSONObject {
         is String -> v.toLongOrNull() ?: fallback
         else -> fallback
     }
-    fun getDouble(key: String) = optDouble(key)
-    fun optDouble(key: String, fallback: Double = 0.0) = when (val v = opt(key)) {
+    fun getDouble(key: String) = optDouble(key).also { if (it.isNaN()) throw JSONException("Missing $key") }
+    fun optDouble(key: String, fallback: Double = Double.NaN) = when (val v = opt(key)) {
         is Number -> v.toDouble()
         is String -> v.toDoubleOrNull() ?: fallback
         else -> fallback
     }
-    fun getBoolean(key: String) = optBoolean(key)
+    fun getBoolean(key: String) = optBoolean(key).also { if (isNull(key)) throw JSONException("Missing $key") }
     fun optBoolean(key: String, fallback: Boolean = false) = when (val v = opt(key)) {
         is Boolean -> v
         is String -> v.equals("true", true)

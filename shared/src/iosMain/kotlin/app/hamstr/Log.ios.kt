@@ -9,7 +9,10 @@ actual object Log {
     actual fun e(tag: String, message: String, error: Throwable?) { print("E", tag, message, error) }
 
     private fun print(level: String, tag: String, message: String, error: Throwable?) {
-        NSLog("$level/$tag: $message")
-        error?.let { NSLog("$level/$tag: ${it.stackTraceToString()}") }
+        write("$level/$tag: $message")
+        error?.let { write("$level/$tag: ${it.stackTraceToString()}") }
     }
+
+    // NSLog reads its first argument as a format: a link's %20 would fetch arguments that aren't there.
+    private fun write(text: String) = NSLog(text.replace("%", "%%"))
 }

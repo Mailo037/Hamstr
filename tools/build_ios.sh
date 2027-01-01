@@ -6,6 +6,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MODE="${1:-device}"
 VERSION="${HAMSTR_VERSION:-$(sed -n 's/^hamstr.version=//p' "$ROOT/gradle.properties")}"
+# The same number as Android's versionCode, so every release counts up (app/build.gradle.kts).
+IFS=. read -r MAJOR MINOR PATCH <<< "${VERSION%%-*}"
+BUILD=$((MAJOR * 10000 + MINOR * 100 + PATCH + 100))
 
 "$ROOT/tools/prepare_ios.sh"
 cd "$ROOT"
@@ -25,8 +28,7 @@ if ! command -v xcodegen >/dev/null; then
 fi
 (cd "$ROOT/iosApp" && xcodegen generate)
 
-# The Xcode pre-build script would rebuild the framework; skip it by invoking xcodebuild
-# after Gradle already linked, and keep the script for IDE builds.
+# The Xcode pre-build script asks Gradle for the framework again; it is up to date by then.
 xcodebuild \
   -project "$ROOT/iosApp/Hamstr.xcodeproj" \
   -scheme Hamstr \
@@ -34,6 +36,7 @@ xcodebuild \
   -sdk "$SDK" \
   -derivedDataPath "$ROOT/iosApp/build/dd" \
   MARKETING_VERSION="$VERSION" \
+  CURRENT_PROJECT_VERSION="$BUILD" \
   CODE_SIGNING_ALLOWED=NO \
   CODE_SIGNING_REQUIRED=NO \
   CODE_SIGN_IDENTITY="" \

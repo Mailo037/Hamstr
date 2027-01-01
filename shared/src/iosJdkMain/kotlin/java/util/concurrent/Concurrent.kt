@@ -6,11 +6,12 @@ import platform.Foundation.timeIntervalSince1970
 class ConcurrentHashMap<K, V> : MutableMap<K, V> {
     companion object {
         fun <T> newKeySet(): MutableSet<T> = ConcurrentHashMap<T, Boolean>().let { map ->
-            object : MutableSet<T> by mutableSetOf() {
+            object : AbstractMutableSet<T>() {
                 override fun add(element: T) = map.put(element, true) == null
                 override fun contains(element: T) = map.containsKey(element)
                 override fun remove(element: T) = map.remove(element) != null
                 override val size get() = map.size
+                override fun clear() = map.clear()
                 override fun iterator() = map.keys.iterator()
             }
         }
@@ -29,9 +30,33 @@ class ConcurrentHashMap<K, V> : MutableMap<K, V> {
     override fun remove(key: K) = locked { map.remove(key) }
     override fun putAll(from: Map<out K, V>) = locked { map.putAll(from) }
     override fun clear() = locked { map.clear() }
-    override val keys: MutableSet<K> get() = locked { map.keys.toMutableSet() }
+    // Views, as on the JVM: removing from them removes from the map. They go through the keys and
+    // entries there were when asked, so the map may change meanwhile.
+    override val keys: MutableSet<K> get() = View({ locked { map.keys.toList() } }, { remove(it) != null })
     override val values: MutableCollection<V> get() = locked { map.values.toMutableList() }
-    override val entries: MutableSet<MutableMap.MutableEntry<K, V>> get() = locked { map.entries.toMutableSet() }
+    override val entries: MutableSet<MutableMap.MutableEntry<K, V>> get() =
+        View({ locked { map.entries.map { Entry(it.key, it.value) } } }, { remove(it.key, it.value) })
+
+    private class Entry<K, V>(override val key: K, override val value: V) : MutableMap.MutableEntry<K, V> {
+        override fun setValue(newValue: V): V = throw UnsupportedOperationException()
+        override fun equals(other: Any?) = other is Map.Entry<*, *> && other.key == key && other.value == value
+        override fun hashCode() = key.hashCode() xor value.hashCode()
+    }
+
+    private class View<T>(private val now: () -> List<T>, private val drop: (T) -> Boolean) : AbstractMutableSet<T>() {
+        override val size: Int get() = now().size
+        override fun add(element: T): Boolean = throw UnsupportedOperationException()
+        override fun remove(element: T): Boolean = drop(element)
+        override fun iterator(): MutableIterator<T> = object : MutableIterator<T> {
+            private val inner = now().iterator()
+            private var last: T? = null
+            override fun hasNext() = inner.hasNext()
+            override fun next(): T = inner.next().also { last = it }
+            @Suppress("UNCHECKED_CAST")
+            override fun remove() { drop(last as T) }
+        }
+    }
+
     fun putIfAbsent(key: K, value: V): V? = locked { map[key] ?: map.put(key, value).let { null } }
     fun compute(key: K, remap: (K, V?) -> V?): V? = locked {
         val next = remap(key, map[key])
@@ -61,7 +86,7 @@ class LinkedBlockingQueue<T> {
             platform.Foundation.NSThread.sleepForTimeInterval(0.01)
         }
     }
-    fun isEmpty() = poll() == null.also { }
+    fun isEmpty() = size == 0
     val size: Int get() { lock.lock(); try { return items.size } finally { lock.unlock() } }
 }
 

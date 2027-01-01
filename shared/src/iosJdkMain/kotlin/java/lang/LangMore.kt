@@ -25,7 +25,8 @@ class ProcessBuilder(private val command: List<String>) {
     fun redirectErrorStream(on: Boolean) = this
     fun directory(dir: java.io.File) = this
     fun environment(): MutableMap<String, String> = mutableMapOf()
-    fun start(): Process = Process()
+    // Apps can't start programs on iOS. Failing says so; an exit code of 0 would pass for work done.
+    fun start(): Process = throw java.io.IOException("iOS runs no other programs: ${command.firstOrNull()}")
 }
 
 class Process {

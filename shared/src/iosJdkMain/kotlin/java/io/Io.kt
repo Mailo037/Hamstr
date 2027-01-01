@@ -188,21 +188,35 @@ class BufferedOutputStream(private val inner: OutputStream, size: Int = 8192) : 
 }
 
 class InputStreamReader(private val input: InputStream, charset: String = "UTF-8") {
-    private val decoder = charset
-    fun read(): Int {
-        val b = input.read()
-        return b
-    }
+    // The start of a character whose other bytes haven't come yet.
+    private var held = ByteArray(0)
+
     fun read(cbuf: CharArray, off: Int, len: Int): Int {
-        val bytes = ByteArray(len)
-        val n = input.read(bytes, 0, len)
-        if (n < 0) return -1
-        val text = bytes.decodeToString(0, n)
-        val chars = text.toCharArray()
-        val copy = minOf(len, chars.size)
-        chars.copyInto(cbuf, off, 0, copy)
-        return copy
+        while (true) {
+            val bytes = ByteArray(len)
+            val n = input.read(bytes, 0, len - held.size)
+            if (n < 0 && held.isEmpty()) return -1
+            val all = if (n > 0) held + bytes.copyOf(n) else held
+            val whole = if (n < 0) all.size else wholeCharacters(all)
+            held = all.copyOfRange(whole, all.size)
+            if (whole == 0) continue
+            val chars = all.decodeToString(0, whole).toCharArray()
+            chars.copyInto(cbuf, off)
+            return chars.size
+        }
     }
+
+    /** How many bytes of [b] are complete UTF-8 characters. */
+    private fun wholeCharacters(b: ByteArray): Int {
+        for (back in 1..minOf(3, b.size)) {
+            val v = b[b.size - back].toInt() and 0xff
+            if (v and 0xC0 == 0x80) continue
+            val size = when { v >= 0xF0 -> 4; v >= 0xE0 -> 3; v >= 0xC0 -> 2; else -> 1 }
+            return if (size > back) b.size - back else b.size
+        }
+        return b.size
+    }
+
     fun close() = input.close()
 }
 
@@ -234,13 +248,12 @@ class BufferedReader(private val reader: InputStreamReader) {
         block(lines)
     }
     fun readText(): String {
-        val out = StringBuilder()
-        while (true) {
-            val line = readLine() ?: break
-            if (out.isNotEmpty()) out.append('\n')
-            out.append(line)
+        val buf = CharArray(1024)
+        while (!eof) {
+            val n = reader.read(buf, 0, buf.size)
+            if (n < 0) eof = true else pending.appendRange(buf, 0, n)
         }
-        return out.toString()
+        return pending.toString().also { pending.clear() }
     }
     fun close() = reader.close()
 }
@@ -294,7 +307,7 @@ class FileOutputStream(file: File, append: Boolean = false) : OutputStream() {
         memScoped {
             val tmp = allocArray<ByteVar>(len)
             for (i in 0 until len) tmp[i] = b[off + i]
-            fwrite(tmp, 1u, len.toULong(), fp)
+            if (fwrite(tmp, 1u, len.toULong(), fp) != len.toULong()) throw IOException("Could not write (storage full?)")
         }
     }
     override fun flush() {}
@@ -365,7 +378,7 @@ class File : Comparable<File> {
     fun isAbsolute() = isAbsolute
     fun length(): Long {
         val attrs = NSFileManager.defaultManager.attributesOfItemAtPath(path, null) ?: return 0
-        return (attrs["NSFileSize"] as? Number)?.toLong() ?: 0L
+        return number(attrs["NSFileSize"])
     }
     fun lastModified(): Long {
         val attrs = NSFileManager.defaultManager.attributesOfItemAtPath(path, null) ?: return 0
@@ -374,12 +387,13 @@ class File : Comparable<File> {
     }
     fun mkdir() = NSFileManager.defaultManager.createDirectoryAtPath(path, false, null, null)
     fun mkdirs() = NSFileManager.defaultManager.createDirectoryAtPath(path, true, null, null)
-    fun delete(): Boolean = NSFileManager.defaultManager.removeItemAtPath(path, null)
+    // A folder only when it is empty, as on the JVM; NSFileManager would take everything in it along.
+    fun delete(): Boolean = remove(path) == 0
     fun deleteRecursively(): Boolean {
         if (!exists()) return true
         return NSFileManager.defaultManager.removeItemAtPath(path, null)
     }
-    fun renameTo(dest: File): Boolean = NSFileManager.defaultManager.moveItemAtPath(path, dest.path, null)
+    fun renameTo(dest: File): Boolean = rename(path, dest.path) == 0
     fun listFiles(): Array<File>? {
         val names = NSFileManager.defaultManager.contentsOfDirectoryAtPath(path, null) ?: return null
         return names.map { File(this, it as String) }.toTypedArray()
@@ -438,7 +452,13 @@ class File : Comparable<File> {
     val freeSpace: Long get() = usableSpace
     private fun space(key: String): Long {
         val attrs = NSFileManager.defaultManager.attributesOfFileSystemForPath(path, null) ?: return 0
-        return (attrs[key] as? Number)?.toLong() ?: 0L
+        return number(attrs[key])
+    }
+    // File sizes are unsigned in Foundation; those don't count as Number in Kotlin.
+    private fun number(value: Any?): Long = when (value) {
+        is Number -> value.toLong()
+        is ULong -> value.toLong()
+        else -> 0L
     }
     override fun compareTo(other: File) = path.compareTo(other.path)
     override fun equals(other: Any?) = other is File && other.path == path

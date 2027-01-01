@@ -48,21 +48,28 @@ actual fun hamstrFormat(pattern: String, vararg args: Any?): String {
             'f' -> {
                 val n = (value as? Number)?.toDouble() ?: 0.0
                 val p = if (precision >= 0) precision else 6
-                val factor = generateSequence(1.0) { it * 10 }.elementAt(p)
-                val rounded = kotlin.math.round(n * factor) / factor
-                val raw = rounded.toString()
-                if (p == 0) raw.substringBefore('.') else {
-                    val whole = raw.substringBefore('.')
-                    val frac = raw.substringAfter('.', "").padEnd(p, '0').take(p)
-                    "$whole.$frac"
-                }
+                var factor = 1L
+                repeat(p) { factor *= 10 }
+                // In whole units of the last digit: a Double's own text turns to 1.0E7 for big numbers.
+                val units = kotlin.math.floor(kotlin.math.abs(n) * factor + 0.5).toLong()
+                val sign = if (n < 0 && units > 0) "-" else ""
+                if (p == 0) "$sign$units" else "$sign${units / factor}." + (units % factor).toString().padStart(p, '0')
             }
-            'x' -> (value as? Number)?.toLong()?.toString(16) ?: value.toString()
+            // Negative numbers as the JVM writes them, in two's complement of their own size: a byte is two digits.
+            'x' -> when (value) {
+                is Byte -> value.toUByte().toString(16)
+                is Int -> value.toUInt().toString(16)
+                is Long -> value.toULong().toString(16)
+                else -> value.toString()
+            }
             else -> value?.toString() ?: ""
         }
-        val padded = if (width > text.length) (if (zero) "0" else " ").repeat(width - text.length) + text else text
+        val padded = if (!zero) text.padStart(width) else if (text.startsWith("-")) "-" + text.drop(1).padStart(width - 1, '0') else text.padStart(width, '0')
         out.append(padded)
         i = j + 1
     }
     return out.toString()
 }
+
+// The formatter above never looks at the language.
+actual fun rootFormat(pattern: String, vararg args: Any?): String = hamstrFormat(pattern, *args)

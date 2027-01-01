@@ -1,7 +1,7 @@
 package app.hamstr.engine
+
 import app.hamstr.nowMs
 import app.hamstr.nowNs
-
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
