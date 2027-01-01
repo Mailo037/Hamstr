@@ -5,6 +5,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="${HAMSTR_VERSION:-$(sed -n 's/^hamstr.version=//p' "$ROOT/gradle.properties")}"
 APP="$ROOT/iosApp/build/dd/Build/Products/Release-iphoneos/Hamstr.app"
 OUT="${1:-$ROOT/dist/Hamstr-$VERSION-ios.ipa}"
+# zip runs from a staging folder, so a relative path would miss the caller's directory.
+case "$OUT" in
+  /*) ;;
+  *) OUT="$PWD/$OUT" ;;
+esac
 
 if [ ! -d "$APP" ]; then
   echo "No device build at $APP. Run tools/build_ios.sh first." >&2
