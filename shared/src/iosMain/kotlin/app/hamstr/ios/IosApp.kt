@@ -97,7 +97,7 @@ import platform.Foundation.NSUserDefaults
 import java.io.File
 
 private fun appVersion(): String =
-    NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "0.12.1"
+    NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "0.13.0"
 
 /** iOS keeps an app's language itself and reads it when the app starts, so a pick shows from the next start on. */
 private fun useLanguage(tag: String) {

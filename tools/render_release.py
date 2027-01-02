@@ -12,11 +12,11 @@ from PIL import Image, ImageDraw
 
 from render_product import ACCENT, CANVAS, INK, MUTED, OUT, drop, font, glow, phone, raster, window
 
-VERSION = "0.12.1"
+VERSION = "0.13.0"
 FEATURES = [
-    ("YOUTUBE DOWNLOADS FINISH", "No more stopping after the first megabyte"),
-    ("HAMSTR TRIES AGAIN", "Fresh links and a second engine by itself"),
-    ("CHROME EXTENSION 1.1.1", "Checks a video before you save it"),
+    ("HAMSTR ON THE IPHONE", "A sideloaded app, signed with your Apple ID"),
+    ("PASTE A LINK", "yt-dlp runs on the iPhone, with no server"),
+    ("YOUR FILES STAY YOURS", "On My iPhone > Hamstr in the Files app"),
 ]
 # A desktop_*.png is drawn as a window; after it, phone shots stand in front of its corner, and a
 # second window (a desktop_*.png or setup_*.png capture) sits at its lower left.
@@ -28,7 +28,8 @@ FEATURES = [
 # 0.10.15: emulator screenshots from tools/demo_screens.py: the stash and the library, which load faster, and a song.
 # 0.12.0: Chromium screenshots of the Chrome extension's popup and MP4 picker, from tools/chrome_screens.py.
 # 0.12.1: the same two pages in English, rendered by desktop Chrome with their texts filled in (no Playwright here).
-SHOTS = [("panel_chrome.png", "Chrome extension")]
+# 0.13.0: the iPhone app on GitHub's iPhone simulator, with the demo seed as its list.
+SHOTS = [("stash.png", "Stash"), ("library.png", "Library"), ("appearance.png", "Your look")]
 
 
 def sharing_panel(shots):
