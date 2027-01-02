@@ -1,5 +1,7 @@
 package app.hamstr.data
 
+import app.hamstr.nowMs
+import app.hamstr.sysProp
 import app.hamstr.Platform
 import org.json.JSONArray
 import org.json.JSONObject
@@ -28,14 +30,14 @@ object Backup {
     class Restored(val downloads: Int, val positions: Int, val extras: JSONObject)
 
     /** "hamstr-backup-2026-11-03.json". */
-    fun fileName(now: Long = System.currentTimeMillis()) = "hamstr-backup-" + SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(now)) + ".json"
+    fun fileName(now: Long = nowMs()) = "hamstr-backup-" + SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(now)) + ".json"
 
     fun export(version: String, extras: Map<String, Any> = emptyMap()): String = JSONObject().apply {
         put("kind", KIND)
         put("format", FORMAT)
         put("version", version)
         put("platform", platform())
-        put("created", System.currentTimeMillis())
+        put("created", nowMs())
         put("settings", JSONObject(Prefs.encode()))
         put("downloads", JSONArray(DownloadStore.encode()))
         put("positions", JSONObject().apply { Positions.all.value.forEach { (id, r) -> put(id, JSONArray(listOf(r.position, r.duration))) } })
@@ -72,5 +74,9 @@ object Backup {
         return Restored(downloads, Positions.all.value.size - before, o.optJSONObject("extras") ?: JSONObject())
     }
 
-    private fun platform() = if (Platform.desktop) "desktop" else "android"
+    private fun platform() = when {
+        Platform.desktop -> "desktop"
+        sysProp("os.name") == "iOS" -> "ios"
+        else -> "android" // as every backup so far says; restoring compares it
+    }
 }

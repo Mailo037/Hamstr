@@ -1,5 +1,6 @@
 package app.hamstr.data
 
+import app.hamstr.nowMs
 import java.text.DateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -25,13 +26,13 @@ object Schedule {
     }
 
     /** It is night by the settings, or they don't ask for it. */
-    fun night(s: Settings, now: Long = System.currentTimeMillis()) = !s.nightOnly || dark(s, now)
+    fun night(s: Settings, now: Long = nowMs()) = !s.nightOnly || dark(s, now)
 
     /** [now] lies in the night hours of the settings, whether or not they hold every download back. */
-    fun dark(s: Settings, now: Long = System.currentTimeMillis()) = inWindow(minuteOf(now), s.nightFrom, s.nightTo)
+    fun dark(s: Settings, now: Long = nowMs()) = inWindow(minuteOf(now), s.nightFrom, s.nightTo)
 
     /** When the next night begins, in milliseconds; [now] while it is night already. */
-    fun nextNight(s: Settings, now: Long = System.currentTimeMillis()): Long {
+    fun nextNight(s: Settings, now: Long = nowMs()): Long {
         if (dark(s, now)) return now
         val start = Calendar.getInstance().apply {
             timeInMillis = now
@@ -45,10 +46,10 @@ object Schedule {
     }
 
     /** Why [t] may not start yet, or null when it may. The computer has no charger to wait for: it passes true. */
-    fun hold(t: DownloadTask, s: Settings, charging: Boolean, now: Long = System.currentTimeMillis()): Stage? = holds(s, charging, now)(t)
+    fun hold(t: DownloadTask, s: Settings, charging: Boolean, now: Long = nowMs()): Stage? = holds(s, charging, now)(t)
 
     /** [hold] for a whole queue: whether it is night is worked out once, not once per waiting download. */
-    fun holds(s: Settings, charging: Boolean, now: Long = System.currentTimeMillis()): (DownloadTask) -> Stage? {
+    fun holds(s: Settings, charging: Boolean, now: Long = nowMs()): (DownloadTask) -> Stage? {
         val dark = dark(s, now)
         val night = !s.nightOnly || dark
         return { t ->

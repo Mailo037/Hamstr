@@ -1,5 +1,7 @@
 package app.hamstr.ui.components
 
+import app.hamstr.locked
+import app.hamstr.nowNs
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 
@@ -362,9 +364,9 @@ fun DecodeText(
             return@LaunchedEffect
         }
         delay(delayMs)
-        val start = System.nanoTime()
+        val start = nowNs()
         while (true) {
-            val p = ((System.nanoTime() - start) / 1e6f / durationMs).coerceAtMost(1f)
+            val p = ((nowNs() - start) / 1e6f / durationMs).coerceAtMost(1f)
             val n = text.length
             shown = buildString {
                 text.forEachIndexed { i, ch ->
@@ -385,11 +387,9 @@ private object Decoded {
     private const val KEEP = 512
     private val texts = LinkedHashSet<String>()
 
-    @Synchronized
-    fun has(text: String) = text in texts
+    fun has(text: String) = locked(this) { text in texts }
 
-    @Synchronized
-    fun add(text: String) {
+    fun add(text: String) = locked(this) {
         texts.remove(text)
         texts.add(text)
         if (texts.size > KEEP) texts.remove(texts.first())

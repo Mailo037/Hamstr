@@ -1,5 +1,7 @@
 package app.hamstr.ui
 
+import app.hamstr.ioDispatcher
+import app.hamstr.hamstrFormat
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -92,7 +94,7 @@ fun DataSettings(
     var cleared by remember { mutableStateOf<Long?>(null) }
     var result by remember { mutableStateOf<BackupResult?>(null) }
     var busy by remember { mutableStateOf(false) }
-    LaunchedEffect(round) { use = withContext(Dispatchers.IO) { runCatching { measure() }.getOrNull() } }
+    LaunchedEffect(round) { use = withContext(ioDispatcher) { runCatching { measure() }.getOrNull() } }
 
     SettingLabel(stringResource(Res.string.set_storage), Modifier.padding(horizontal = 6.dp))
     Spacer(Modifier.height(8.dp))
@@ -104,7 +106,7 @@ fun DataSettings(
                 stringResource(Res.string.storage_clear_cache) + if (cache > 0) " · " + formatBytes(cache) else "",
                 {
                     scope.launch {
-                        cleared = withContext(Dispatchers.IO) { runCatching { clearCache() }.getOrDefault(0) }
+                        cleared = withContext(ioDispatcher) { runCatching { clearCache() }.getOrDefault(0) }
                         round++
                     }
                 },
@@ -248,7 +250,7 @@ private fun StorageLegend(use: StorageUse?, modifier: Modifier) {
                 Txt(stringResource(kind.title), style = Hamstr.type.small, modifier = Modifier.weight(1f), maxLines = 1)
                 Spacer(Modifier.width(6.dp))
                 Txt(formatBytes(bytes), style = Hamstr.type.mono, color = c.muted, maxLines = 1)
-                Txt("%d %%".format((bytes * 100 / use.used.coerceAtLeast(1)).toInt()), style = Hamstr.type.mono.copy(textAlign = TextAlign.End), color = c.ghost, maxLines = 1,
+                Txt(hamstrFormat("%d %%", (bytes * 100 / use.used.coerceAtLeast(1)).toInt()), style = Hamstr.type.mono.copy(textAlign = TextAlign.End), color = c.ghost, maxLines = 1,
                     modifier = Modifier.width(48.dp))
             }
         }

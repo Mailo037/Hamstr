@@ -42,12 +42,12 @@ internal object Seal {
             updateAAD(ephBytes)
         }
         val json = JSONObject().put("v", 2).put("e", b64(ephBytes)).put("iv", b64(iv)).put("ct", b64(cipher.doFinal(plain)))
-        return Sealed(json.toString().toByteArray(Charsets.UTF_8), keys.copyOfRange(32, 64))
+        return Sealed(json.toString().encodeToByteArray(), keys.copyOfRange(32, 64))
     }
 
     /** The message, or null when it isn't one for [own] (or was changed on the way). */
     fun open(own: PrivateKey, bytes: ByteArray): Opened? = runCatching {
-        val m = JSONObject(String(bytes, Charsets.UTF_8))
+        val m = JSONObject((bytes).decodeToString())
         if (m.optInt("v") != 2) return null
         val ephBytes = Base64.getDecoder().decode(m.getString("e"))
         val eph = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(ephBytes))
@@ -61,7 +61,7 @@ internal object Seal {
 
     private fun derive(own: PrivateKey, other: PublicKey, salt: ByteArray): ByteArray {
         val secret = KeyAgreement.getInstance("ECDH").run { init(own); doPhase(other, true); generateSecret() }
-        return hkdf(secret, salt, INFO.toByteArray(), 64)
+        return hkdf(secret, salt, INFO.encodeToByteArray(), 64)
     }
 
     /** RFC 5869 with SHA-256. */

@@ -1,5 +1,6 @@
 package app.hamstr.ui.components
 
+import app.hamstr.nowMs
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.spring
@@ -87,7 +88,7 @@ fun Tip(visible: Boolean, text: String) {
     if (!Platform.desktop || text.isEmpty()) return
     var due by remember { mutableStateOf(false) }
     LaunchedEffect(visible) {
-        if (visible) delay(if (TipWarmth.open > 0 || System.currentTimeMillis() < TipWarmth.until) 100 else 500)
+        if (visible) delay(if (TipWarmth.open > 0 || nowMs() < TipWarmth.until) 100 else 500)
         due = visible
     }
     DisposableEffect(due) {
@@ -95,7 +96,7 @@ fun Tip(visible: Boolean, text: String) {
         onDispose {
             if (due) {
                 TipWarmth.open--
-                TipWarmth.until = System.currentTimeMillis() + 800
+                TipWarmth.until = nowMs() + 800
             }
         }
     }

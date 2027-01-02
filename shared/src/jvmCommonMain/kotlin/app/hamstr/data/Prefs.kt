@@ -1,5 +1,6 @@
 package app.hamstr.data
 
+import app.hamstr.locked
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -126,8 +127,7 @@ object Prefs {
     val containers = listOf("mp4", "mkv", "webm")
     val audioFormats = listOf("opus", "m4a", "mp3")
 
-    @Synchronized
-    fun init(store: KeyValues) {
+    fun init(store: KeyValues) = locked(this) {
         sp = store
         _settings.value = read(store)
         written = encode(_settings.value)
@@ -213,8 +213,7 @@ object Prefs {
      * keys that changed are written, and an edit that changes nothing writes nothing (the desktop
      * rewrites its properties file on every apply; the phone's SharedPreferences queue a disk write).
      */
-    @Synchronized
-    fun edit(block: (Settings) -> Settings) {
+    fun edit(block: (Settings) -> Settings) = locked(this) {
         val before = _settings.value
         val after = _settings.updateAndGet { current ->
             val updated = block(current)

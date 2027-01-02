@@ -1,5 +1,6 @@
 package app.hamstr.data
 
+import app.hamstr.locked
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,7 +49,7 @@ object PendingCancel {
         val now = DownloadStore.get(task.id) ?: task
         // Only what is still on its way can be canceled; a second request for the same one changes nothing.
         if (!now.status.active && now.status != Status.Paused) return
-        synchronized(this) {
+        locked(this) {
             if (now.id in entries) return
             val timer = scope.launch {
                 delay(UNDO_MS)
@@ -63,7 +64,7 @@ object PendingCancel {
 
     /** Back as it was: what ran or waited goes on, what was paused stays paused. Too late: nothing. */
     fun undo(id: String) {
-        val entry = synchronized(this) {
+        val entry = locked(this) {
             entries.remove(id)?.also {
                 it.timer.cancel()
                 _pending.update { s -> s - id }
@@ -74,7 +75,7 @@ object PendingCancel {
     }
 
     private suspend fun expire(id: String) {
-        synchronized(this) { entries.remove(id) } ?: return
+        locked(this) { entries.remove(id) } ?: return
         val t = DownloadStore.get(id)
         // Finished meanwhile: nothing left to cancel, the file stays.
         if (t != null && (t.status.active || t.status == Status.Paused)) {

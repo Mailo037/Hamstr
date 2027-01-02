@@ -1,5 +1,9 @@
 package app.hamstr.cast
 
+import kotlin.concurrent.Volatile
+import java.lang.Thread
+import app.hamstr.ioDispatcher
+import app.hamstr.locked
 import app.hamstr.Log
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -56,7 +60,7 @@ object Chromecast {
         private var duration = 0.0
         @Volatile private var closed = false
 
-        override suspend fun connect() = withContext(Dispatchers.IO) {
+        override suspend fun connect() = withContext(ioDispatcher) {
             // Cast devices show a certificate of their own; the connection is only on this network.
             val trustAll = arrayOf<TrustManager>(object : X509TrustManager {
                 override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
@@ -189,15 +193,14 @@ object Chromecast {
             val wait = CompletableDeferred<JSONObject>()
             waiting[id] = wait
             try {
-                withContext(Dispatchers.IO) { send(to, ns, msg.put("requestId", id)) }
+                withContext(ioDispatcher) { send(to, ns, msg.put("requestId", id)) }
                 return withTimeout(timeout) { wait.await() }
             } finally {
                 waiting.remove(id)
             }
         }
 
-        @Synchronized
-        private fun send(to: String, ns: String, msg: JSONObject) {
+        private fun send(to: String, ns: String, msg: JSONObject) = locked(this) {
             val frame = encode(SENDER, to, ns, msg.toString())
             val o = out ?: throw java.io.IOException("not connected")
             o.write(byteArrayOf((frame.size ushr 24).toByte(), (frame.size ushr 16).toByte(), (frame.size ushr 8).toByte(), frame.size.toByte()))
@@ -242,7 +245,7 @@ object Chromecast {
     internal fun encode(source: String, destination: String, ns: String, payload: String): ByteArray {
         val out = ByteArrayOutputStream()
         fun varint(v: Long) { var x = v; while (true) { if (x and 0x7F.inv().toLong() == 0L) { out.write(x.toInt()); return }; out.write(((x and 0x7F) or 0x80).toInt()); x = x ushr 7 } }
-        fun string(field: Int, s: String) { val b = s.toByteArray(Charsets.UTF_8); varint((field shl 3 or 2).toLong()); varint(b.size.toLong()); out.write(b) }
+        fun string(field: Int, s: String) { val b = s.encodeToByteArray(); varint((field shl 3 or 2).toLong()); varint(b.size.toLong()); out.write(b) }
         varint(1 shl 3); varint(0)
         string(2, source); string(3, destination); string(4, ns)
         varint(5 shl 3); varint(0)
@@ -262,7 +265,7 @@ object Chromecast {
                 0 -> varint()
                 2 -> {
                     val len = varint().toInt()
-                    val s = String(b, i, len, Charsets.UTF_8)
+                    val s = (b).decodeToString(i, (i)+(len))
                     when (key ushr 3) { 4 -> ns = s; 6 -> payload = s }
                     i += len
                 }

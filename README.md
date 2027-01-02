@@ -6,11 +6,12 @@
   <a href="https://github.com/Mailo037/Hamstr/releases/latest"><img src="https://img.shields.io/github/v/release/Mailo037/Hamstr?style=flat-square&color=FF9A3C&labelColor=1E1E1E&label=release" alt="Latest release"></a>
   <a href="https://github.com/Mailo037/Hamstr/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/Mailo037/Hamstr/build.yml?branch=main&style=flat-square&labelColor=1E1E1E&label=build" alt="Build"></a>
   <img src="https://img.shields.io/badge/android-8.0%2B-EEEEEE?style=flat-square&labelColor=1E1E1E" alt="Android 8.0+">
+  <img src="https://img.shields.io/badge/ios-sideload-EEEEEE?style=flat-square&labelColor=1E1E1E" alt="iOS, sideloaded">
   <img src="https://img.shields.io/badge/desktop-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-EEEEEE?style=flat-square&labelColor=1E1E1E" alt="Windows, macOS and Linux">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Mailo037/Hamstr?style=flat-square&color=AAAAAA&labelColor=1E1E1E" alt="GPL-3.0"></a>
 </p>
 
-**Hamstr** stashes videos and music the way a hamster stashes food: share a link from any app, and the file lands on your phone. On a computer, paste the link into Hamstr for Windows, macOS or Linux. [Cheek](https://github.com/Mailo037/cheek) is the default download engine, with [yt-dlp](https://github.com/yt-dlp/yt-dlp) resolving media links and [FFmpeg](https://ffmpeg.org) handling merging and conversion. All three run right on the device, so there is no server in between, no account and no tracking. It works like [Seal](https://github.com/JunkFood02/Seal) or [YTDLnis](https://github.com/deniscerri/ytdlnis), but has a design of its own instead of Material.
+**Hamstr** stashes videos and music the way a hamster stashes food: share a link from any app, and the file lands on your phone. On a computer, paste the link into Hamstr for Windows, macOS or Linux. On an iPhone, sideload the IPA from the release and paste the link. [Cheek](https://github.com/Mailo037/cheek) is the default download engine, with [yt-dlp](https://github.com/yt-dlp/yt-dlp) resolving media links and [FFmpeg](https://ffmpeg.org) handling merging and conversion. All three run right on the device, so there is no server in between, no account and no tracking. It works like [Seal](https://github.com/JunkFood02/Seal) or [YTDLnis](https://github.com/deniscerri/ytdlnis), but has a design of its own instead of Material.
 
 <p align="center">
   <img src="docs/images/screens.png" alt="Stash, share sheet, player, library and settings" width="100%">
@@ -102,8 +103,9 @@ For your computer:
 | `Hamstr-x.y.z-windows-x64-portable.zip` | Windows without installing: unpack it and start `Hamstr.exe` |
 | `Hamstr-x.y.z-macos-arm64.dmg` | Macs with Apple silicon |
 | `Hamstr-x.y.z-linux-x64.deb` | Debian, Ubuntu and the like |
+| `Hamstr-x.y.z-ios.ipa` | iPhone and iPad, sideloaded with AltStore, SideStore or Sideloadly |
 
-The installers aren't signed yet, so Windows SmartScreen (*More info › Run anyway*) and macOS Gatekeeper (right-click › *Open*) ask before the first start. The desktop app updates itself too (Settings › About): it installs the new version and opens again, and only one whose checksums carry Hamstr's release signature. `SHA256SUMS.txt` in each release lists the checksums of every file, `SHA256SUMS.txt.sig` signs them.
+The installers aren't signed yet, so Windows SmartScreen (*More info › Run anyway*) and macOS Gatekeeper (right-click › *Open*) ask before the first start. The IPA isn't signed either: open it in AltStore, SideStore or Sideloadly and sign it with your Apple ID. Files land in *On My iPhone › Hamstr* in the Files app. The iPhone app runs yt-dlp only, without Cheek and FFmpeg: it takes files that come in one piece and doesn't merge or convert, and it has no Nearby or *Play on* yet. The desktop app updates itself too (Settings › About): it installs the new version and opens again, and only one whose checksums carry Hamstr's release signature. `SHA256SUMS.txt` in each release lists the checksums of every file, `SHA256SUMS.txt.sig` signs them.
 
 On the computer the library lists everything you stashed, with search, and plays videos and songs in Hamstr's own player. Pick quality and format for a link under *Options* in the + sheet, or drop links and files on the window.
 

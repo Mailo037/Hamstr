@@ -1,5 +1,7 @@
 package app.hamstr.data
 
+import app.hamstr.ioDispatcher
+import app.hamstr.nowNs
 import app.hamstr.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +30,7 @@ object FileChecks {
     private const val BATCH_NS = 2_000_000_000L
     // A file this big takes a noticeable moment to hash (tens of MB read).
     private const val BIG = 32L shl 20
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val runs = Channel<Unit>(Channel.CONFLATED)
     private val _missing = MutableStateFlow<Set<String>>(emptySet())
     val missing: StateFlow<Set<String>> = _missing.asStateFlow()
@@ -81,7 +83,7 @@ object FileChecks {
         val bytes = digest.digest()
         val hex = CharArray(bytes.size * 2)
         bytes.forEachIndexed { i, b -> hex[i * 2] = HEX[(b.toInt() shr 4) and 15]; hex[i * 2 + 1] = HEX[b.toInt() and 15] }
-        String(hex)
+        hex.concatToString()
     }.getOrNull()
 
     private const val BUFFER = 1 shl 20
@@ -107,11 +109,11 @@ object FileChecks {
             DownloadStore.updateAll(which = { it.id in batch }) { batch.getValue(it.id)(it) }
         }
         fun record(id: String, change: (DownloadTask) -> DownloadTask) {
-            if (found.isEmpty()) since = System.nanoTime()
+            if (found.isEmpty()) since = nowNs()
             found[id] = change
             if (found.size >= BATCH) keep()
         }
-        fun due() = found.isNotEmpty() && System.nanoTime() - since >= BATCH_NS
+        fun due() = found.isNotEmpty() && nowNs() - since >= BATCH_NS
         val hashed = HashMap<Seen, String?>()
         // One read buffer for the whole check, not a new megabyte per file; it goes when the check ends.
         val buffer by lazy { ByteArray(BUFFER) }

@@ -1,5 +1,11 @@
 package app.hamstr.cast
 
+import kotlin.concurrent.Volatile
+import app.hamstr.ioDispatcher
+import app.hamstr.locked
+import app.hamstr.hamstrFormat
+import app.hamstr.nowMs
+import app.hamstr.nowNs
 import app.hamstr.Log
 import app.hamstr.data.Choice
 import app.hamstr.data.DownloadTask
@@ -161,11 +167,11 @@ object HamstrCast {
         if (!onThisNetwork(item.url)) return null
         dir.mkdirs()
         val safe = Nearby.safeName(item.name)
-        val part = File(dir, "${System.nanoTime()}-$safe.part")
+        val part = File(dir, "${nowNs()}-$safe.part")
         return try {
             LanHttp.download(item.url, part, timeout = 30_000, progress = progress)
             val coverPart = item.cover?.takeIf { !it.startsWith("http") }?.let(::File)?.takeIf { it.isFile }?.let { src ->
-                File(dir, "${System.nanoTime()}.cover.part").also { src.copyTo(it, overwrite = true) }
+                File(dir, "${nowNs()}.cover.part").also { src.copyTo(it, overwrite = true) }
             }
             val meta = FileMetadata.from(
                 DownloadTask(
@@ -190,16 +196,15 @@ object HamstrCast {
     private var watch: Job? = null
 
     /** Lets other Hamstr apps play here, through [stage]. */
-    @Synchronized
-    fun install(stage: Stage) {
+    fun install(stage: Stage) = locked(this) {
         this.stage = stage
         Nearby.onPlay = ::handle
         // A sender gone quiet (switched off, out of the network) leaves what plays here to this device.
-        if (watch == null) watch = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        if (watch == null) watch = CoroutineScope(SupervisorJob() + ioDispatcher).launch {
             while (isActive) {
                 delay(15_000)
                 val now = _incoming.value
-                if (now != null && System.currentTimeMillis() - heard > 45_000) _incoming.compareAndSet(now, null)
+                if (now != null && nowMs() - heard > 45_000) _incoming.compareAndSet(now, null)
             }
         }
     }
@@ -219,7 +224,7 @@ object HamstrCast {
         }
         if (!Nearby.trusted(from.id) && from.id !in allowed) return null
         val now = _incoming.value?.takeIf { it.session == session && it.from.id == from.id }
-        if (now != null || cmd == "load") heard = System.currentTimeMillis()
+        if (now != null || cmd == "load") heard = nowMs()
         val done = JSONObject()
         return when (cmd) {
             "load" -> {
@@ -284,10 +289,10 @@ object HamstrCast {
             dir.mkdirs()
             dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(30)?.forEach { it.delete() }
             val png = r.body.size > 4 && r.body[1] == 'P'.code.toByte() && r.body[2] == 'N'.code.toByte()
-            val name = MessageDigest.getInstance("SHA-1").digest(r.body).take(10).joinToString("") { "%02x".format(it) }
+            val name = MessageDigest.getInstance("SHA-1").digest(r.body).take(10).joinToString("") { hamstrFormat("%02x", it) }
             File(dir, "$name.${if (png) "png" else "jpg"}").apply { if (!isFile) writeBytes(r.body) }.path
         }.onFailure { Log.d(TAG, "cover: ${it.message}") }.getOrNull()
     }
 
-    private fun token() = ByteArray(12).also(random::nextBytes).joinToString("") { "%02x".format(it) }
+    private fun token() = ByteArray(12).also(random::nextBytes).joinToString("") { hamstrFormat("%02x", it) }
 }

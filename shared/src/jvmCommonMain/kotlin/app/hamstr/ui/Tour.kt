@@ -1,5 +1,7 @@
 package app.hamstr.ui
 
+import app.hamstr.hamstrFormat
+import app.hamstr.sysProp
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -107,7 +109,8 @@ internal enum class TourStep(
     Look(Res.string.tour_look_badge, Res.string.tour_look_title, Res.string.tour_look_text);
 
     companion object {
-        fun on(desktop: Boolean) = entries.filter { !(desktop && it.phoneOnly) }
+        // The iPhone app has no Nearby yet.
+        fun on(desktop: Boolean) = entries.filter { !(desktop && it.phoneOnly) && !(it == Send && sysProp("os.name") == "iOS") }
     }
 }
 
@@ -133,7 +136,7 @@ object TourGate {
 }
 
 /** The modifier key for pasting on this computer: ⌘ on a Mac, Ctrl elsewhere. */
-internal val pasteKeys = if (System.getProperty("os.name").orEmpty().startsWith("Mac")) "⌘V" else "Ctrl+V"
+internal val pasteKeys = if (sysProp("os.name").orEmpty().startsWith("Mac")) "⌘V" else "Ctrl+V"
 
 /**
  * What Hamstr is and how it works, in a few pages: each shows the part of the app it talks
@@ -195,7 +198,7 @@ fun Tour(onDone: () -> Unit, modifier: Modifier = Modifier, desktop: Boolean = P
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Txt(
-                    "%02d / %02d".format(page + 1, steps.size),
+                    hamstrFormat("%02d / %02d", page + 1, steps.size),
                     style = Hamstr.type.mono,
                     color = c.ghost,
                     // The dots below say where the reader is.

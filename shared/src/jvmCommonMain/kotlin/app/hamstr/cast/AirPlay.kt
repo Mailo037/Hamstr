@@ -1,5 +1,8 @@
 package app.hamstr.cast
 
+import kotlin.concurrent.Volatile
+import app.hamstr.ioDispatcher
+import app.hamstr.rootFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -8,7 +11,6 @@ import java.io.BufferedInputStream
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.util.Locale
 import java.util.UUID
 
 /**
@@ -63,7 +65,7 @@ object AirPlay {
 
         override suspend fun play() { stopped = false; call("POST", "/rate?value=1.000000") }
         override suspend fun pause() { call("POST", "/rate?value=0.000000") }
-        override suspend fun seek(seconds: Double) { call("POST", "/scrub?position=${"%.6f".format(Locale.ROOT, seconds)}") }
+        override suspend fun seek(seconds: Double) { call("POST", "/scrub?position=${rootFormat("%.6f", seconds)}") }
         override suspend fun setVolume(level: Float) {} // the video protocol has no volume
 
         /** Duration and position, from GET /scrub. */
@@ -102,7 +104,7 @@ object AirPlay {
 
 
             suspend fun call(method: String, path: String, body: String? = null, type: String? = null): Answer = lock.withLock {
-                withContext(Dispatchers.IO) {
+                withContext(ioDispatcher) {
                     try {
                         send(method, path, body, type)
                     } catch (e: IOException) {
@@ -125,7 +127,7 @@ object AirPlay {
 
             private fun send(method: String, path: String, body: String?, type: String?): Answer {
                 if (socket?.isClosed != false) reopen()
-                val bytes = body?.toByteArray(Charsets.UTF_8)
+                val bytes = body?.encodeToByteArray()
                 val head = buildString {
                     append("$method $path HTTP/1.1\r\n")
                     append("Host: ${device.host}:${device.port}\r\n")
@@ -135,7 +137,7 @@ object AirPlay {
                     append("Content-Length: ${bytes?.size ?: 0}\r\n\r\n")
                 }
                 val out = socket!!.getOutputStream()
-                out.write(head.toByteArray(Charsets.ISO_8859_1))
+                out.write(head.encodeToByteArray())
                 bytes?.let(out::write)
                 out.flush()
                 val status = line() ?: throw IOException("no answer")
@@ -146,7 +148,7 @@ object AirPlay {
                     if (l.isEmpty()) break
                     if (l.startsWith("content-length:", true)) length = l.substringAfter(':').trim().toIntOrNull() ?: 0
                 }
-                val text = if (length > 0) String(LanHttp.readUpTo(input!!, length.coerceAtMost(1 shl 20)), Charsets.UTF_8) else ""
+                val text = if (length > 0) LanHttp.readUpTo(input!!, length.coerceAtMost(1 shl 20)).decodeToString() else ""
                 if (code == 401 || code == 403 || code == 470) throw PairingNeeded()
                 if (code !in 200..299) throw IOException("AirPlay: HTTP $code")
                 return Answer(code, text)

@@ -14,9 +14,9 @@ These rules hold on every computer and for every agent.
 
 ## Layout
 
-Hamstr is one app on two kinds of device: the phone app (`app/`) and the desktop app for Windows, macOS and Linux (`desktop/`). Both are built from the shared module (`shared/`) with [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/), so a screen, a component or a rule written there shows up in both.
+Hamstr is one app on three kinds of device: the phone app (`app/`), the iPhone app (`iosApp/`, sideloaded) and the desktop app for Windows, macOS and Linux (`desktop/`). They are built from the shared module (`shared/`) with [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/), so a screen, a component or a rule written there shows up in all of them.
 
-- `shared/`: everything both apps use. The Kotlin goes into `src/jvmCommonMain` (both targets are JVMs, so `java.io`, processes and `org.json` work there); `src/androidMain` and `src/desktopMain` hold the few `actual`s that differ (logging, settings storage, drawing ASCII glyphs, loading thumbnails, the reduce-motion switch).
+- `shared/`: everything the apps use. The Kotlin goes into `src/jvmCommonMain` (Android and the desktop are JVMs, so `java.io`, processes and `org.json` work there); iOS compiles the same sources against a JDK stand-in in `src/iosJdkMain`. `src/androidMain`, `src/desktopMain` and `src/iosMain` hold the few `actual`s that differ (logging, settings storage, drawing ASCII glyphs, loading thumbnails, the reduce-motion switch). The iPhone UI is `src/iosMain/kotlin/app/hamstr/ios`. The stand-in has hashes but no keys, signatures or TLS: it refuses those (`noCrypto`) rather than pretend, so Nearby and "Play on" stay off on the iPhone until they have real ones (and a way to find devices: multicast needs an entitlement from Apple). Never fake one to get something to compile. `src/iosTest` checks the stand-in on a simulator.
   - `ui/`: Compose Foundation only, no Material components. The tokens live in `ui/theme`, the motion helpers and components in `ui/components`. On the desktop `Overlay` and `Sheet` turn into centred modals by themselves, and the pointer gets its own pieces: right-click and button menus (`Menu.kt`) and tooltips (`Tooltip.kt`, built into `IconButton`). The shared screens and sheets so far: the stash (`StashScreen`), the add sheet, `Overlay`, the settings both apps show (`SettingsParts.kt`, the equalizer in `EqualizerPanel.kt`, Data & backup with the storage ring in `DataSettings.kt`) and the first-start tour (`Tour.kt`, its pictures in `TourScenes.kt`). `SettingsPanelsTest` renders the equalizer and Data & backup into `shared/build/settings`. The design rules are in [DESIGN.md](DESIGN.md).
   - `data/`: the download list (`DownloadStore`), settings (`Prefs`), resume positions, file naming, `DownloadControl`, through which screens pause, resume, cancel, retry (after updating yt-dlp) and start held downloads, and `Backup` (everything but the files and Nearby's key in one JSON file; each platform adds its own extras and picks the file). `Schedule` decides whether a download waits for the night or the charger (the stages `WaitingForNight` and `WaitingForCharger`; `anytime` is "Start now"), `Subscriptions` keeps the followed channels and playlists (`subscriptions.json`): each platform's queue reads them through `DownloadControl.feed` every four hours and queues what is new, at most ten per look.
   - `audio/`: the equalizer (`Equalizer`, its presets, and `EqFilter`, which both players run their decoded sound through: ExoPlayer as an audio processor, the desktop on FFmpeg's PCM).
@@ -31,6 +31,7 @@ Hamstr is one app on two kinds of device: the phone app (`app/`) and the desktop
   - `update/`: the self-updater, built on GitHub Releases and `PackageInstaller` sessions. `UpdateDownloadService` downloads with a foreground notification; the verified APK stays in private files until the user chooses to install it.
   - `ui/`: the screens that are still Android-only (library, player sheets, share sheet, most of settings).
 - `desktop/`: the desktop window (`DesktopApp`), its download queue (`Queue`, the desktop's `DownloadService`), how it finds yt-dlp, Cheek and FFmpeg (`Tools`) and keeps them fresh (`ToolUpdates`: yt-dlp and signed Cheek releases once a day), the library (`DesktopLibrary`), the player (`FfPlayer` decodes through the bundled FFmpeg, `DesktopPlayer` shows it) and Bluetooth (`DesktopBluetooth`). The JVM has no Bluetooth, so `desktop/ble` is a small Rust helper (btleplug to scan and connect, ble-peripheral-rust to advertise and serve) that the app runs next to it and speaks JSON lines with; it only moves bytes, and what they mean stays in `Ble.kt`.
+- `iosApp/`: the SwiftUI host, the embedded Python (`HamstrPython.m`) and `project.yml` for XcodeGen. `tools/prepare_ios.sh` fetches BeeWare's Python, yt-dlp and certifi's root certificates, each pinned by its SHA-256 (a new version means a new checksum there); `tools/bundle_ios.sh` puts them into the app, each compiled Python module as a framework of its own, the only way a device loads them; `tools/build_ios.sh` builds the app; `tools/package_ipa.sh` packs the unsigned IPA.
 - `tools/`: scripts that render the icon (also the desktop icons, `python tools/render_icon.py desktop`), the app's icons (`render_icons.py`, see Icons in DESIGN.md), product images and shortcuts.
 
 ### Adding something to both apps
@@ -53,6 +54,14 @@ You need JDK 21 and the Android SDK with platform 37 (the desktop build configur
 
 The APKs end up in `app/build/outputs/apk/debug/`, one per ABI plus a universal one.
 
+The iPhone app needs a Mac with Xcode, XcodeGen and JDK 21:
+
+```bash
+tools/build_ios.sh simulator   # Debug, for the simulator
+tools/build_ios.sh             # unsigned Release for a device
+tools/package_ipa.sh           # dist/Hamstr-<version>-ios.ipa
+```
+
 ```bash
 ./gradlew :desktop:run
 ./gradlew :desktop:packageDistributionForCurrentOS
@@ -70,10 +79,11 @@ The app's version and the Cheek release both apps ship are in `gradle.properties
 
 ```bash
 ./gradlew testDebugUnitTest :shared:desktopTest :desktop:test
+./gradlew :shared:iosSimulatorArm64Test   # on a Mac
 ./gradlew connectedDebugAndroidTest
 ```
 
-The first runs the phone's unit tests, the shared code's on the desktop JVM (Nearby's protocol, the download list, the engine's rules, the shared screens) and the desktop app's own; its player test plays a clip through the FFmpeg `fetchTools` put into `desktop/build/tools` and skips without it. Its Bluetooth test starts the helper `buildBle` left in `desktop/build/ble` on this computer's adapter, and skips without it. The second needs a device or emulator; it covers the engine, Cheek's release binaries and file handling.
+The first runs the phone's unit tests, the shared code's on the desktop JVM (Nearby's protocol, the download list, the engine's rules, the shared screens) and the desktop app's own; its player test plays a clip through the FFmpeg `fetchTools` put into `desktop/build/tools` and skips without it. Its Bluetooth test starts the helper `buildBle` left in `desktop/build/ble` on this computer's adapter, and skips without it. The second checks the iPhone's JDK stand-in. The third needs a device or emulator; it covers the engine, Cheek's release binaries and file handling.
 
 ## Demo mode and screenshots
 
@@ -139,7 +149,7 @@ Before tagging:
 
 Cheek has the same rule for its own releases (see its AGENTS.md). Ship a Cheek release first and wait until its binaries are published, because both Hamstr builds download them by `hamstr.cheekVersion`.
 
-[`release.yml`](.github/workflows/release.yml) builds the APKs, signs them with the release key and publishes the release with checksums; then it builds the desktop app on Windows (setup `.exe` and a portable `.zip`), macOS and Linux, adds it, and writes one `SHA256SUMS.txt` over every file. The version comes from the tag. If `.github/release-notes/<tag>.md` exists, it becomes the release text; otherwise GitHub writes notes from the commits. Every installed phone app finds the release on its next start (it only looks at the `.apk` files). The desktop installers are not signed yet, so Windows SmartScreen and macOS Gatekeeper warn before the first start.
+[`release.yml`](.github/workflows/release.yml) builds the APKs, signs them with the release key and publishes the release with checksums; then it builds the desktop app on Windows (setup `.exe` and a portable `.zip`), macOS and Linux, and the unsigned iPhone IPA, adds them, and writes one `SHA256SUMS.txt` over every file. The version comes from the tag. If `.github/release-notes/<tag>.md` exists, it becomes the release text; otherwise GitHub writes notes from the commits. Every installed phone app finds the release on its next start (it only looks at the `.apk` files). The desktop installers are not signed yet, so Windows SmartScreen and macOS Gatekeeper warn before the first start.
 
 The key comes from four repository secrets: `HAMSTR_KEYSTORE_B64`, `HAMSTR_KEYSTORE_PASSWORD`, `HAMSTR_KEY_ALIAS` and `HAMSTR_KEY_PASSWORD`. Local release builds read the same values from `signing/keystore.properties`, which git ignores. Keep that key safe: an update only installs over an app signed with the same key.
 

@@ -1,5 +1,10 @@
 package app.hamstr.nearby
 
+import kotlin.concurrent.Volatile
+import java.lang.Runtime
+import java.lang.Thread
+import app.hamstr.locked
+import app.hamstr.nowMs
 import app.hamstr.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -51,7 +56,7 @@ class LanTransport(private val onStart: () -> Unit = {}, private val onStop: () 
         // Quitting the app ends the process without stop(); it says goodbye on the way out.
         if (!hooked) {
             hooked = true
-            Runtime.getRuntime().addShutdownHook(Thread { runCatching { bye() } })
+            Runtime.getRuntime().addShutdownHook(Thread({ runCatching { bye() } }))
         }
         val server = ServerSocket(0).also { server = it }
         val listen = MulticastSocket(PORT).also { listen = it }
@@ -69,7 +74,7 @@ class LanTransport(private val onStart: () -> Unit = {}, private val onStop: () 
             while (isActive) {
                 val packet = DatagramPacket(buf, buf.size)
                 runCatching { listen.receive(packet) }.getOrNull() ?: break
-                heard(String(packet.data, 0, packet.length, Charsets.UTF_8), packet.address)
+                heard((packet.data).decodeToString(0, (0)+(packet.length)), packet.address!!)
             }
         }
         jobs += scope.launch {
@@ -100,7 +105,7 @@ class LanTransport(private val onStart: () -> Unit = {}, private val onStop: () 
 
     /** The places [id] was heard at in the last 15 seconds, the latest first. */
     private fun places(id: String): List<InetSocketAddress> {
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         return spots[id]?.entries?.filter { now - it.value < 15_000 }?.sortedByDescending { it.value }?.map { it.key }.orEmpty()
     }
 
@@ -131,7 +136,7 @@ class LanTransport(private val onStart: () -> Unit = {}, private val onStop: () 
             val reply = Nearby.receive(wire.read(MAX_MESSAGE), wire)
             // An empty receipt means the exchange already answered over the wire itself.
             when {
-                reply == null -> wire.write("no".toByteArray())
+                reply == null -> wire.write("no".encodeToByteArray())
                 reply.isNotEmpty() -> wire.write(reply)
             }
         }.onFailure { Log.d(TAG, "Incoming message failed", it) }
@@ -153,9 +158,9 @@ class LanTransport(private val onStart: () -> Unit = {}, private val onStop: () 
         }
         val places = spots.getOrPut(peer.id) { ConcurrentHashMap() }
         val first = places.isEmpty()
-        places[address] = System.currentTimeMillis()
+        places[address] = nowMs()
         // Places not heard from in a minute go; a moved device leaves its old one behind.
-        places.entries.removeIf { System.currentTimeMillis() - it.value > 60_000 }
+        places.entries.removeAll(places.entries.filter { nowMs() - it.value > 60_000 }.toSet())
         Nearby.seen(peer.id, peer.name, peer.kind, peer.key, via, plays = peer.plays)
         // A newcomer hears back at once instead of waiting for the next beacon.
         if (first) beacon(from)
@@ -168,11 +173,11 @@ class LanTransport(private val onStart: () -> Unit = {}, private val onStop: () 
     private fun beacon(to: InetAddress?, bye: Boolean = false) {
         val out = out ?: return
         val port = server?.localPort ?: return
-        val bytes = Nearby.hello(port, bye).toString().toByteArray(Charsets.UTF_8)
+        val bytes = Nearby.hello(port, bye).toString().encodeToByteArray()
         fun send(address: InetAddress) = runCatching { out.send(DatagramPacket(bytes, bytes.size, address, PORT)) }
         if (to != null) { send(to); return }
         // One sender for every network in turn; beacons from two threads would pick each other's.
-        synchronized(out) {
+        locked(out) {
             for (nif in interfaces()) {
                 runCatching { out.networkInterface = nif }
                 send(GROUP)
@@ -182,8 +187,10 @@ class LanTransport(private val onStart: () -> Unit = {}, private val onStop: () 
     }
 
     private fun interfaces(): List<NetworkInterface> = runCatching {
-        NetworkInterface.getNetworkInterfaces().toList().filter { n ->
-            n.isUp && !n.isLoopback && !n.isPointToPoint && n.inetAddresses.toList().any { it is Inet4Address }
+        val found = NetworkInterface.getNetworkInterfaces()
+        generateSequence { if (found.hasMoreElements()) found.nextElement() else null }.toList().filter { n ->
+            val addresses = n.inetAddresses
+            n.isUp && !n.isLoopback && !n.isPointToPoint && generateSequence { if (addresses.hasMoreElements()) addresses.nextElement() else null }.any { it is Inet4Address }
         }
     }.getOrDefault(emptyList())
 

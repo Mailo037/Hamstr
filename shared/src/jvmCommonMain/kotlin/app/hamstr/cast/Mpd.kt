@@ -1,5 +1,8 @@
 package app.hamstr.cast
 
+import kotlin.concurrent.Volatile
+import app.hamstr.ioDispatcher
+import app.hamstr.rootFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -45,12 +48,12 @@ object Mpd {
             val id = commands.run(listOf("command_list_ok_begin", "clear", "addid ${quote(url)}", "command_list_end").joinToString("\n"))["id"]
             song = id
             commands.run(listOfNotNull("command_list_begin", "playid ${id ?: 0}", "pause 1".takeIf { !play }, "command_list_end").joinToString("\n"))
-            if (at > 1) runCatching { run("seekcur ${"%.1f".format(java.util.Locale.ROOT, at)}") }
+            if (at > 1) runCatching { run("seekcur ${rootFormat("%.1f", at)}") }
         }
 
         override suspend fun play() { stopped = false; run("pause 0") }
         override suspend fun pause() { run("pause 1") }
-        override suspend fun seek(seconds: Double) { run("seekcur ${"%.1f".format(java.util.Locale.ROOT, seconds)}") }
+        override suspend fun seek(seconds: Double) { run("seekcur ${rootFormat("%.1f", seconds)}") }
         override suspend fun setVolume(level: Float) { run("setvol ${(level * 100).toInt().coerceIn(0, 100)}") }
 
         override suspend fun status(): CastStatus {
@@ -94,7 +97,7 @@ object Mpd {
             s.tcpNoDelay = true
             s.connect(InetSocketAddress(device.host, device.port), 4000)
             s.soTimeout = 6000
-            val r = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8))
+            val r = BufferedReader(InputStreamReader(s.getInputStream()))
             val hello = r.readLine() ?: throw IOException("no answer")
             if (!hello.startsWith("OK MPD")) throw IOException("not MPD: $hello")
             socket = s; reader = r; out = s.getOutputStream()
@@ -102,7 +105,7 @@ object Mpd {
 
         /** One command and its answer as key-value lines; reconnects once when MPD hung up. */
         suspend fun run(command: String): Map<String, String> = lock.withLock {
-            withContext(Dispatchers.IO) {
+            withContext(ioDispatcher) {
                 try {
                     if (socket?.isClosed != false) open()
                     exchange(command)
@@ -117,7 +120,7 @@ object Mpd {
         private class MpdError(message: String) : IOException(message)
 
         private fun exchange(command: String): Map<String, String> {
-            out!!.write((command + "\n").toByteArray(Charsets.UTF_8))
+            out!!.write((command + "\n").encodeToByteArray())
             out!!.flush()
             val map = LinkedHashMap<String, String>()
             while (true) {
